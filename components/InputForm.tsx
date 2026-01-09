@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { AdCheckInput, MAX_AD_TEXT_IMAGES, MAX_AD_CREATIVE_IMAGES } from '../types';
 
 interface InputFormProps {
@@ -157,6 +157,91 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
     setAdCreativeImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
+  // クリップボードから画像を追加する共通関数
+  const addImageFromClipboard = useCallback((imageData: string, targetSection: 'adText' | 'creative') => {
+    if (targetSection === 'adText') {
+      if (adTextImages.length >= MAX_AD_TEXT_IMAGES) {
+        alert(`広告テキスト画像は最大${MAX_AD_TEXT_IMAGES}枚までです。`);
+        return;
+      }
+      setAdTextImagesBase64(prev => [...prev, imageData]);
+      setAdTextImagePreviews(prev => [...prev, imageData]);
+      // Fileオブジェクトは作成できないため、base64のみ保存
+      // 必要に応じて、ダミーのFileオブジェクトを作成することも可能
+    } else {
+      if (adCreativeImageFiles.length >= MAX_AD_CREATIVE_IMAGES) {
+        alert(`広告クリエイティブ画像は最大${MAX_AD_CREATIVE_IMAGES}枚までです。`);
+        return;
+      }
+      setAdCreativeImagesBase64(prev => [...prev, imageData]);
+      setAdCreativeImagePreviews(prev => [...prev, imageData]);
+    }
+  }, [adTextImages.length, adCreativeImageFiles.length]);
+
+  // クリップボードからの画像ペースト処理
+  useEffect(() => {
+    const handlePaste = async (event: ClipboardEvent) => {
+      const clipboardData = event.clipboardData;
+      if (!clipboardData) return;
+
+      const items = Array.from(clipboardData.items);
+      const imageItems = items.filter(item => item.type.startsWith('image/'));
+
+      if (imageItems.length === 0) return;
+
+      // テキスト入力欄にフォーカスがある場合はペーストを無視
+      const activeElement = document.activeElement;
+      if (activeElement && (
+        activeElement.tagName === 'INPUT' || 
+        activeElement.tagName === 'TEXTAREA' ||
+        (activeElement instanceof HTMLElement && activeElement.isContentEditable)
+      )) {
+        return;
+      }
+
+      event.preventDefault();
+
+      for (const item of imageItems) {
+        const file = item.getAsFile();
+        if (!file) continue;
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64String = reader.result as string;
+          
+          // どのセクションに追加するか判定
+          // 広告テキスト画像セクションが既に画像を持っている場合は広告テキスト画像に追加
+          // それ以外は広告クリエイティブ画像に追加
+          const adTextSection = document.getElementById('adTextImages');
+          const creativeSection = document.getElementById('adCreativeImageFiles');
+          
+          let targetSection: 'adText' | 'creative' = 'creative';
+          
+          // 広告テキスト画像セクションが存在し、まだ上限に達していない場合は広告テキスト画像に追加
+          // それ以外は広告クリエイティブ画像に追加
+          if (adTextSection && adTextImages.length < MAX_AD_TEXT_IMAGES) {
+            // 広告テキスト画像セクションが画面の上半分にある場合は広告テキスト画像に追加
+            const adTextRect = adTextSection.getBoundingClientRect();
+            const viewportHeight = window.innerHeight;
+            
+            // 広告テキスト画像セクションが画面の上半分にある場合は広告テキスト画像に追加
+            if (adTextRect.top < viewportHeight / 2) {
+              targetSection = 'adText';
+            }
+          }
+          
+          addImageFromClipboard(base64String, targetSection);
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
+    document.addEventListener('paste', handlePaste);
+    return () => {
+      document.removeEventListener('paste', handlePaste);
+    };
+  }, [addImageFromClipboard]);
+
   const addReferenceUrl = () => {
     const trimmedUrl = newReferenceUrl.trim();
     if (!trimmedUrl) return;
@@ -289,7 +374,8 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
           広告テキスト画像 (スクリーンショット等、最大{MAX_AD_TEXT_IMAGES}枚)
         </label>
         <p className="text-xs text-gray-500 mb-1 italic">広告テキストを直接入力した場合はスクリーンショットは記載不要です。直接入力もしくはスクリーンショット、どちらか一方で大丈夫です。</p>
-        <p className="text-xs text-gray-500 mb-2 italic">20枚を超える場合は分割をしてチェックをしてください</p>
+        <p className="text-xs text-gray-500 mb-1 italic">20枚を超える場合は分割をしてチェックをしてください</p>
+        <p className="text-xs text-blue-600 mb-2 font-medium">💡 画像をコピーして、このセクション内でCtrl+V（Mac: Cmd+V）でペーストできます</p>
         <input
           id="adTextImages"
           type="file"
@@ -324,7 +410,8 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
         <label htmlFor="adCreativeImageFiles" className="block text-sm font-medium text-gray-900 mb-1 font-semibold">
           広告クリエイティブ画像 (PNG, JPGなど、最大{MAX_AD_CREATIVE_IMAGES}枚)
         </label>
-        <p className="text-xs text-gray-500 mb-2 italic">20枚を超える場合は分割をしてチェックをしてください</p>
+        <p className="text-xs text-gray-500 mb-1 italic">20枚を超える場合は分割をしてチェックをしてください</p>
+        <p className="text-xs text-blue-600 mb-2 font-medium">💡 画像をコピーして、このセクション内でCtrl+V（Mac: Cmd+V）でペーストできます</p>
         <input
           id="adCreativeImageFiles"
           type="file"
