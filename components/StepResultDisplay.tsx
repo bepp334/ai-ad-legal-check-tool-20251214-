@@ -710,6 +710,13 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
               });
             }
             
+            // レポート内の見出しを書き換え
+            // 【最重要修正が必要】→【必須修正】に変更
+            reportContent = reportContent.replace(/【最重要修正が必要】/g, '【必須修正】');
+            
+            // 【任意確認】→【推奨改善】に変更
+            reportContent = reportContent.replace(/【任意確認】/g, '【推奨改善】');
+            
             // レポートを解析して、セクションの前に説明を追加
             const reportLines = reportContent.split('\n');
             const newReportLines: string[] = [];
@@ -717,17 +724,21 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
             for (let i = 0; i < reportLines.length; i++) {
               const line = reportLines[i];
               
-              // 最重要修正が必要な項目の前に説明を追加
-              if (line.includes('【最重要修正が必要】')) {
+              // 必須修正の項目の前に説明を追加
+              if (line.includes('【必須修正】')) {
                 newReportLines.push('');
-                newReportLines.push('⚠️ **ここでNGが出たら必ず修正をしてください。** NGだけど、これはどうしてもそのままじゃダメですか、みたいな場合は局長判断をお願いします。');
+                newReportLines.push('🚨 **【必須修正】このセクションでNGが出た項目は、必ず修正してください。**');
+                newReportLines.push('これらの項目は法的リスクに関わるため、NGのまま公開することはできません。');
+                newReportLines.push('修正が困難な場合は、局長判断を仰いでください。');
                 newReportLines.push('');
               }
               
-              // 任意確認その他のチェック結果の前に注意書きを追加
-              if (line.includes('【任意確認】')) {
+              // 推奨改善の項目の前に注意書きを追加
+              if (line.includes('【推奨改善】')) {
                 newReportLines.push('');
-                newReportLines.push('💡 **ここから下の項目に関してはNGがあったとしても、必ずしも直さなくても大丈夫な項目です。自己判断で修正の可否をお願いします。**');
+                newReportLines.push('📋 **【推奨改善】このセクションの項目は、法的には問題ありませんが、改善を推奨します。**');
+                newReportLines.push('NGがあっても公開可能です。ただし、より良い広告にするために修正することをお勧めします。');
+                newReportLines.push('自己判断で修正の可否を決定してください。');
                 newReportLines.push('');
               }
               
