@@ -241,6 +241,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
             <span className="text-gray-700 font-medium">CSVファイル</span>
           </label>
         </div>
+        <p className="text-xs text-gray-500 mb-3 italic">基本的には直接入力を推奨します。CSVファイルの場合はタブローからデータを取得する必要があるので、直接の入力が手間がかからずおすすめです。</p>
 
         {adTextSource === 'direct' && (
           <div>
@@ -253,7 +254,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
               onChange={(e) => setAdTextDirect(e.target.value)}
               rows={5}
               className="w-full p-3 bg-white border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-400"
-              placeholder="広告テキスト、URL、クライアント共有情報をここに入力します。"
+              placeholder="シナリオのメッセージブロックのテキストをすべてここにコピペしてください"
             />
           </div>
         )}
@@ -287,6 +288,8 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
         <label htmlFor="adTextImages" className="block text-sm font-medium text-gray-900 mb-1 font-semibold">
           広告テキスト画像 (スクリーンショット等、最大{MAX_AD_TEXT_IMAGES}枚)
         </label>
+        <p className="text-xs text-gray-500 mb-1 italic">広告テキストを直接入力した場合はスクリーンショットは記載不要です。直接入力もしくはスクリーンショット、どちらか一方で大丈夫です。</p>
+        <p className="text-xs text-gray-500 mb-2 italic">20枚を超える場合は分割をしてチェックをしてください</p>
         <input
           id="adTextImages"
           type="file"
@@ -321,6 +324,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
         <label htmlFor="adCreativeImageFiles" className="block text-sm font-medium text-gray-900 mb-1 font-semibold">
           広告クリエイティブ画像 (PNG, JPGなど、最大{MAX_AD_CREATIVE_IMAGES}枚)
         </label>
+        <p className="text-xs text-gray-500 mb-2 italic">20枚を超える場合は分割をしてチェックをしてください</p>
         <input
           id="adCreativeImageFiles"
           type="file"
@@ -353,6 +357,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
         <label htmlFor="referenceUrls" className="block text-sm font-medium text-gray-900 mb-1 font-semibold">
           参照URL (最大{MAX_REFERENCE_URLS}個)
         </label>
+        <p className="text-xs text-gray-500 mb-2 italic">URLを入れたら追加ボタンを押してください。</p>
         <div className="flex gap-2 mb-2">
           <input
             type="text"

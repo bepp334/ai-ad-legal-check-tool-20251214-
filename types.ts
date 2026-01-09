@@ -56,5 +56,5 @@ export type StepKey =
   | 'step3FactBase'
   | 'step4FinalReport';
 
-export const MAX_AD_TEXT_IMAGES = 8;
+export const MAX_AD_TEXT_IMAGES = 20;
 export const MAX_AD_CREATIVE_IMAGES = 20;

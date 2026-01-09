@@ -408,22 +408,13 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
         const hasCreativeImages = userInput.adCreativeImagesBase64 && userInput.adCreativeImagesBase64.length > 0;
         
         if (hasAdTextImages || hasCreativeImages) {
-          // 総画像数を計算（リサイズ時の調整に使用）
-          const totalImageCount = (userInput.adTextImagesBase64?.length || 0) + (userInput.adCreativeImagesBase64?.length || 0);
-          
           fullReportHtml += '<h2>入力画像</h2>';
           
           if (hasAdTextImages) {
             fullReportHtml += '<h3>広告テキスト画像</h3><div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
             for (let index = 0; index < userInput.adTextImagesBase64.length; index++) {
               const base64 = userInput.adTextImagesBase64[index];
-              try {
-                const resizedBase64 = await resizeImageForNotion(base64, totalImageCount);
-                fullReportHtml += `<img src="${resizedBase64}" alt="広告テキスト画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-              } catch (err) {
-                console.warn(`画像 ${index + 1} のリサイズに失敗しました。元の画像を使用します。`, err);
-                fullReportHtml += `<img src="${base64}" alt="広告テキスト画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-              }
+              fullReportHtml += `<img src="${base64}" alt="広告テキスト画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
             }
             fullReportHtml += '</div>';
           }
@@ -432,13 +423,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
             fullReportHtml += '<h3>広告クリエイティブ画像</h3><div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
             for (let index = 0; index < userInput.adCreativeImagesBase64.length; index++) {
               const base64 = userInput.adCreativeImagesBase64[index];
-              try {
-                const resizedBase64 = await resizeImageForNotion(base64, totalImageCount);
-                fullReportHtml += `<img src="${resizedBase64}" alt="広告クリエイティブ画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-              } catch (err) {
-                console.warn(`画像 ${index + 1} のリサイズに失敗しました。元の画像を使用します。`, err);
-                fullReportHtml += `<img src="${base64}" alt="広告クリエイティブ画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-              }
+              fullReportHtml += `<img src="${base64}" alt="広告クリエイティブ画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
             }
             fullReportHtml += '</div>';
           }
@@ -622,6 +607,22 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
           <h3 className="text-xl font-semibold text-gray-900 mb-3">ステップ3: 事実確認サマリー</h3>
            <RenderMarkdownReport report={getStepData('step3FactBase')!} />
            
+           {/* 注釈: 事実確認サマリーの説明 */}
+           <div className="mt-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded-md">
+             <p className="text-xs text-gray-700 italic">
+               💡 この情報は、ウェブスクレイピング（参照URLからの情報取得）とウェブ検索（Google検索）の結果です。この情報をもとにチェックを実行しました。
+             </p>
+           </div>
+           
+           {/* 情報キー表の説明 */}
+           {getStepData('step3FactBase')?.includes('情報キー') && (
+             <div className="mt-4 p-3 bg-amber-50 border-l-4 border-amber-500 rounded-md">
+               <p className="text-xs text-gray-700 font-medium">
+                 ⚠️ この表はチェック結果ではなく、チェックを行うにあたって事前の情報の整合性を判断するための表です。実際のチェック結果は下の「ステップ4: 最終広告チェックレポート」をご覧ください。
+               </p>
+             </div>
+           )}
+           
            {/* Grounding Sources Section */}
            {groundingMetadata && groundingMetadata.groundingChunks && groundingMetadata.groundingChunks.length > 0 && (
              <div className="mt-6 pt-4 border-t border-gray-300">
@@ -650,7 +651,91 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       { showStep4 && 
         <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
           <h2 className="text-3xl font-bold text-gray-900 mb-4 text-center">ステップ4: 最終広告チェックレポート</h2>
-          <RenderMarkdownReport report={getStepData('step4FinalReport')!} />
+          
+          {/* 参照URLセクション（レポート内から分離） */}
+          {userInput && userInput.referenceUrls && userInput.referenceUrls.trim() && (() => {
+            const urls = userInput.referenceUrls
+              .split(/[,\n]/)
+              .map(url => url.trim())
+              .filter(url => url && (url.startsWith('http://') || url.startsWith('https://')));
+            
+            if (urls.length > 0) {
+              return (
+                <div className="mb-6 p-4 bg-gray-50 border border-gray-300 rounded-lg">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">参照URL</h3>
+                  <div className="bg-white border border-gray-300 rounded-md p-3 font-mono text-sm">
+                    {urls.map((url, index) => (
+                      <div key={index} className="mb-1 break-all text-blue-600 hover:text-blue-800">
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
+                          {url}
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+            return null;
+          })()}
+          
+          {/* レポート内容（参照URLを除く） */}
+          {(() => {
+            let reportContent = getStepData('step4FinalReport') || '';
+            const lines = reportContent.split('\n');
+            let hasImportantSection = false;
+            let hasOptionalSection = false;
+            
+            // セクションの存在を確認
+            for (const line of lines) {
+              if (line.includes('【最重要修正が必要】')) {
+                hasImportantSection = true;
+              }
+              if (line.includes('【任意確認】')) {
+                hasOptionalSection = true;
+              }
+            }
+            
+            // 参照URLをレポートから除去（既に上で表示しているため）
+            if (userInput && userInput.referenceUrls && userInput.referenceUrls.trim()) {
+              const urls = userInput.referenceUrls
+                .split(/[,\n]/)
+                .map(url => url.trim())
+                .filter(url => url && (url.startsWith('http://') || url.startsWith('https://')));
+              
+              urls.forEach(url => {
+                // URLを含む行を削除
+                reportContent = reportContent.split('\n')
+                  .filter(line => !line.includes(url))
+                  .join('\n');
+              });
+            }
+            
+            // レポートを解析して、セクションの前に説明を追加
+            const reportLines = reportContent.split('\n');
+            const newReportLines: string[] = [];
+            
+            for (let i = 0; i < reportLines.length; i++) {
+              const line = reportLines[i];
+              
+              // 最重要修正が必要な項目の前に説明を追加
+              if (line.includes('【最重要修正が必要】')) {
+                newReportLines.push('');
+                newReportLines.push('⚠️ **ここでNGが出たら必ず修正をしてください。** NGだけど、これはどうしてもそのままじゃダメですか、みたいな場合は局長判断をお願いします。');
+                newReportLines.push('');
+              }
+              
+              // 任意確認その他のチェック結果の前に注意書きを追加
+              if (line.includes('【任意確認】')) {
+                newReportLines.push('');
+                newReportLines.push('💡 **ここから下の項目に関してはNGがあったとしても、必ずしも直さなくても大丈夫な項目です。自己判断で修正の可否をお願いします。**');
+                newReportLines.push('');
+              }
+              
+              newReportLines.push(line);
+            }
+            
+            return <RenderMarkdownReport report={newReportLines.join('\n')} />;
+          })()}
           <div className="mt-6 space-y-4">
             {/* Notion保存案内 */}
             <div className="bg-blue-50 border-l-4 border-blue-600 rounded-md p-4 mb-4 shadow-sm">
@@ -721,11 +806,23 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
                 現在の結果に対して追加の指示やフィードバックがある場合は、以下に入力して再チェックを実行できます。
                 AIはあなたの入力を考慮して、再度評価を行います。
               </p>
+              
+              {/* AIの勘違いについての説明 */}
+              <div className="mb-3 p-3 bg-blue-50 border-l-4 border-blue-500 rounded-md">
+                <p className="text-xs text-gray-700 font-medium mb-1">
+                  💡 <strong>AIの誤認識について</strong>
+                </p>
+                <p className="text-xs text-gray-700">
+                  明らかにAIが勘違いしている場合（例：最初に入力した情報源を加味されていない、単純な誤認識など）は、一番下の再チェック欄に「どういう点が加味されていないか」を具体的に入力して、再チェックを実行してください。
+                </p>
+              </div>
+              
               <div className="mb-3 p-3 bg-gray-50 rounded-md border border-gray-200">
                 <p className="text-sm text-gray-700 mb-2 font-semibold">入力例:</p>
                 <ul className="text-sm text-gray-700 space-y-1 list-disc list-inside">
                   <li>「○○の箇所は△△という解釈もできるため問題ないはずです。再検討してください。」</li>
                   <li>「最初に〇〇というクライアントからもらった非公開情報を入れ忘れてしまったのでそれを考慮して」</li>
+                  <li>「最初に入力した参照URLの情報が加味されていないため、再検討してください」</li>
                 </ul>
               </div>
               <textarea
