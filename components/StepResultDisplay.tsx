@@ -185,10 +185,10 @@ const RenderMarkdownReport: React.FC<{ report: string }> = React.memo(({ report 
   let currentTableLines: string[] = [];
   let currentParagraphLines: string[] = [];
 
-      function flushParagraph(keySuffix: string | number) {
+  function flushParagraph(keySuffix: string | number) {
     if (currentParagraphLines.length > 0) {
       elements.push(
-        <pre key={`p-${keySuffix}-${elements.length}`} className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed mb-3 border border-gray-200">
+        <pre key={`p-${keySuffix}-${elements.length}`} className="whitespace-pre-wrap break-words text-sm text-gray-900 bg-white p-4 rounded-md shadow-md leading-relaxed mb-3 border-2 border-gray-300 font-medium">
           {currentParagraphLines.join('\n')}
         </pre>
       );
@@ -202,21 +202,21 @@ const RenderMarkdownReport: React.FC<{ report: string }> = React.memo(({ report 
       if (tableData && tableData.length > 0 && Object.keys(tableData[0]).length > 0) {
         elements.push(
           <div key={`table-wrapper-${keySuffix}-${elements.length}`} className="overflow-x-auto mb-4">
-            <table className="min-w-full divide-y divide-gray-200 border border-gray-300 border-collapse text-xs sm:text-sm">
-              <thead className="bg-blue-600">
+            <table className="min-w-full divide-y divide-gray-300 border-2 border-gray-400 border-collapse text-sm">
+              <thead className="bg-blue-700">
                 <tr>
                   {Object.keys(tableData[0]).map((header, hIdx) => (
-                    <th key={`${header}-${hIdx}`} scope="col" className="px-3 py-2 text-left font-semibold text-white uppercase tracking-wider">
+                    <th key={`${header}-${hIdx}`} scope="col" className="px-4 py-3 text-left font-bold text-white">
                       {header}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-gray-300">
                 {tableData.map((row, rowIndex) => (
-                  <tr key={rowIndex} className={rowIndex % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                  <tr key={rowIndex} className={rowIndex % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
                     {Object.values(row).map((cell, cellIndex) => (
-                      <td key={cellIndex} className="px-3 py-2 whitespace-pre-wrap text-gray-800 break-words">
+                      <td key={cellIndex} className="px-4 py-3 whitespace-pre-wrap text-gray-900 break-words font-medium">
                         {cell}
                       </td>
                     ))}
@@ -239,11 +239,11 @@ const RenderMarkdownReport: React.FC<{ report: string }> = React.memo(({ report 
     if (line.startsWith('## ')) {
       flushParagraph(i);
       flushTable(i);
-      elements.push(<h2 key={`h2-${i}-${elements.length}`} className="text-2xl font-bold text-gray-900 mt-6 mb-3">{line.substring(3)}</h2>);
+      elements.push(<h2 key={`h2-${i}-${elements.length}`} className="text-3xl font-bold text-gray-900 mt-8 mb-4 border-b-2 border-gray-400 pb-2">{line.substring(3)}</h2>);
     } else if (line.startsWith('### ')) {
       flushParagraph(i);
       flushTable(i);
-      elements.push(<h3 key={`h3-${i}-${elements.length}`} className="text-xl font-semibold text-blue-600 mt-4 mb-2">{line.substring(4)}</h3>);
+      elements.push(<h3 key={`h3-${i}-${elements.length}`} className="text-2xl font-bold text-blue-700 mt-6 mb-3">{line.substring(4)}</h3>);
     } else if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
       flushParagraph(i); 
       currentTableLines.push(line);
@@ -373,7 +373,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       img.src = base64String;
     });
   };
-
+  
   const handleCopyToClipboard = async () => {
     const reportText = getStepData('step4FinalReport');
     if (!reportText) return;
@@ -403,33 +403,14 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       }
       
       // 2. 画像セクション（HTML形式のみ）- リサイズしてから追加
-      if (userInput) {
-        const hasAdTextImages = userInput.adTextImagesBase64 && userInput.adTextImagesBase64.length > 0;
-        const hasCreativeImages = userInput.adCreativeImagesBase64 && userInput.adCreativeImagesBase64.length > 0;
-        
-        if (hasAdTextImages || hasCreativeImages) {
-          fullReportHtml += '<h2>入力画像</h2>';
-          
-          if (hasAdTextImages) {
-            fullReportHtml += '<h3>広告テキスト画像</h3><div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
-            for (let index = 0; index < userInput.adTextImagesBase64.length; index++) {
-              const base64 = userInput.adTextImagesBase64[index];
-              fullReportHtml += `<img src="${base64}" alt="広告テキスト画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-            }
-            fullReportHtml += '</div>';
-          }
-          
-          if (hasCreativeImages) {
-            fullReportHtml += '<h3>広告クリエイティブ画像</h3><div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
-            for (let index = 0; index < userInput.adCreativeImagesBase64.length; index++) {
-              const base64 = userInput.adCreativeImagesBase64[index];
-              fullReportHtml += `<img src="${base64}" alt="広告クリエイティブ画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-            }
-            fullReportHtml += '</div>';
-          }
-          
-          fullReportHtml += '<hr/>';
+      if (userInput && userInput.adImagesBase64 && userInput.adImagesBase64.length > 0) {
+        fullReportHtml += '<h2>入力画像</h2>';
+        fullReportHtml += '<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
+        for (let index = 0; index < userInput.adImagesBase64.length; index++) {
+          const base64 = userInput.adImagesBase64[index];
+          fullReportHtml += `<img src="${base64}" alt="広告画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
         }
+        fullReportHtml += '</div><hr/>';
       }
       
       // 3. 事実確認サマリー（ステップ3）セクション
@@ -444,51 +425,11 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
         fullReportHtml += '<h2>事実確認サマリー（ステップ3）</h2>' + step3Html + '<hr/>';
       }
       
-      // 4. 最終レポート（ステップ4）
-      fullReportText += reportText;
+      // 3. 最終レポート（ステップ4）
+      fullReport += reportText;
       
-      // MarkdownをHTMLに変換（テーブルを含む）
-      const reportHtml = convertMarkdownToHtml(reportText);
-      fullReportHtml += reportHtml;
-      
-      // HTML形式でクリップボードにコピー（画像を含む）
-      // Notionに貼り付ける際に表が正しく認識されるように、bodyタグの中身のみを使用
-      const htmlContent = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="UTF-8">
-          <style>
-            body { font-family: Arial, sans-serif; padding: 20px; }
-            img { max-width: 100%; height: auto; }
-            table { border-collapse: collapse; width: 100%; margin: 10px 0; border: 1px solid #ddd; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #f2f2f2; font-weight: bold; }
-            p { margin: 8px 0; }
-            h2 { font-size: 1.5em; font-weight: bold; margin: 16px 0 8px 0; }
-            h3 { font-size: 1.2em; font-weight: bold; margin: 12px 0 6px 0; }
-          </style>
-        </head>
-        <body>
-          ${fullReportHtml}
-        </body>
-        </html>
-      `;
-      
-      // Clipboard APIを使用してHTMLとプレーンテキストの両方をコピー
-      if (navigator.clipboard && navigator.clipboard.write) {
-        const clipboardItem = new ClipboardItem({
-          'text/html': new Blob([htmlContent], { type: 'text/html' }),
-          'text/plain': new Blob([fullReportText], { type: 'text/plain' })
-        });
-        await navigator.clipboard.write([clipboardItem]);
-      } else {
-        // フォールバック: テキストのみコピー
-        await navigator.clipboard.writeText(fullReportText);
-      }
-      
-      setCopyStatus('コピーしました！（画像を含む）');
-      setTimeout(() => setCopyStatus(''), 2000);
+      await navigator.clipboard.writeText(fullReport);
+      setCopyStatus('コピーしました！');
     } catch (err) {
       // エラー時はテキストのみで再試行
       try {
@@ -500,10 +441,9 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
           setCopyStatus('コピーに失敗しました。');
         }
       } catch (fallbackErr) {
-        setCopyStatus('コピーに失敗しました。');
+      setCopyStatus('コピーに失敗しました。');
         console.error('クリップボードへのコピーに失敗:', fallbackErr);
       }
-      setTimeout(() => setCopyStatus(''), 2000);
     }
   };
 
@@ -522,8 +462,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
         await generateWordDocument({
             adText: adText,
             reportMarkdown: reportMarkdown,
-            adTextImagesBase64: userInput.adTextImagesBase64,
-            adCreativeImagesBase64: userInput.adCreativeImagesBase64
+            adImagesBase64: userInput.adImagesBase64
         });
     } catch (error) {
         console.error("Word生成エラー:", error);
@@ -542,8 +481,8 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
 
     return (
       <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-        <h3 className="text-xl font-semibold text-gray-900 mb-3">{title}</h3>
-        <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed border border-gray-200">{content}</pre>
+        <h3 className="text-2xl font-bold text-gray-900 mb-4">{title}</h3>
+        <pre className="whitespace-pre-wrap break-words text-base text-gray-900 bg-white p-4 rounded-md shadow-md leading-relaxed border-2 border-gray-300 font-medium">{content}</pre>
       </div>
     );
   };
@@ -561,8 +500,8 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       }
 
       { showStep2 && (
-        <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-          <h3 className="text-xl font-semibold text-gray-900 mb-3">ステップ2: OCR結果</h3>
+        <div className="mb-6 p-6 border-2 border-gray-400 rounded-lg bg-white shadow-lg">
+          <h3 className="text-2xl font-bold text-gray-900 mb-4">ステップ2: OCR結果</h3>
           {currentAppStep === AdCheckStep.OCRVerification || (currentAppStep === AdCheckStep.ReviewStep1Step2 && step2NeedsVerification) ? (
             <>
               <p className="text-amber-700 mb-2 text-sm font-medium bg-amber-50 p-3 rounded-md border border-amber-200">
@@ -585,7 +524,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
               </button>
             </>
           ) : (
-            <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed border border-gray-200">
+            <pre className="whitespace-pre-wrap break-words text-base text-gray-900 bg-white p-4 rounded-md shadow-md leading-relaxed border-2 border-gray-300 font-medium">
                 {getStepData('step2CorrectedOcrText') || getStepData('step2RawOcrText')}
             </pre>
           )}
@@ -649,8 +588,8 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       }
 
       { showStep4 && 
-        <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4 text-center">ステップ4: 最終広告チェックレポート</h2>
+        <div className="mb-6 p-6 border-2 border-gray-400 rounded-lg bg-white shadow-lg">
+          <h2 className="text-4xl font-bold text-gray-900 mb-6 text-center border-b-4 border-blue-600 pb-4">ステップ4: 最終広告チェックレポート</h2>
           
           {/* 参照URLセクション（レポート内から分離） */}
           {userInput && userInput.referenceUrls && userInput.referenceUrls.trim() && (() => {
@@ -661,12 +600,12 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
             
             if (urls.length > 0) {
               return (
-                <div className="mb-6 p-4 bg-gray-50 border border-gray-300 rounded-lg">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">参照URL</h3>
-                  <div className="bg-white border border-gray-300 rounded-md p-3 font-mono text-sm">
+                <div className="mb-6 p-4 bg-blue-50 border-2 border-blue-300 rounded-lg">
+                  <h3 className="text-xl font-bold text-gray-900 mb-3">参照URL</h3>
+                  <div className="bg-white border-2 border-gray-400 rounded-md p-4 font-mono text-base">
                     {urls.map((url, index) => (
-                      <div key={index} className="mb-1 break-all text-blue-600 hover:text-blue-800">
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
+                      <div key={index} className="mb-2 break-all">
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:text-blue-900 underline font-semibold">
                           {url}
                         </a>
                       </div>
@@ -747,44 +686,17 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
             
             return <RenderMarkdownReport report={newReportLines.join('\n')} />;
           })()}
-          <div className="mt-6 space-y-4">
-            {/* Notion保存案内 */}
-            <div className="bg-blue-50 border-l-4 border-blue-600 rounded-md p-4 mb-4 shadow-sm">
-              <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center">
-                <span className="mr-2">📝</span>
-                Notionデータベースへの保存方法
-              </h4>
-              <ol className="text-xs text-gray-700 space-y-2 list-decimal list-inside ml-2">
-                <li>
-                  以下のNotionURLを開いてください：
-                  <br />
-                  <a 
-                    href="https://www.notion.so/zeals-ai/2d6d8ab456c080509b25d9bbe6509c7d?v=2d6d8ab456c08028a797000c808b1ca1&source=copy_link" 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-blue-600 hover:text-blue-700 underline break-all font-semibold"
-                  >
-                    https://www.notion.so/zeals-ai/2d6d8ab456c080509b25d9bbe6509c7d
-                  </a>
-                </li>
-                <li>そのデータベースで新しいNotionページを作成してください</li>
-                <li>「レポートをコピー」ボタンでコピーした内容を、作成したNotionページにペーストしてください</li>
-                <li>Notionページのタイトルは、判別がつけば何でも構いません</li>
-                <li>ペーストしたら、そのNotionページのURLをセールスフォースの「チェック記録URL」欄に記載してください</li>
-              </ol>
-            </div>
-            
-            <div className="text-center flex flex-col sm:flex-row justify-center gap-4">
-              <button
-                  onClick={handleCopyToClipboard}
-                  className="bg-white hover:bg-gray-50 text-blue-600 font-bold py-2 px-6 rounded-lg transition duration-150 ease-in-out border-2 border-blue-600 shadow-sm hover:shadow-md"
-              >
-                  レポートをコピー
-              </button>
+          <div className="mt-8 text-center flex flex-col sm:flex-row justify-center gap-4">
+            <button
+                onClick={handleCopyToClipboard}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition duration-150 ease-in-out text-lg"
+            >
+                レポートをコピー（Googleドキュメント用）
+            </button>
             <button
                 onClick={handleDownloadDocx}
                 disabled={isDownloading}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition duration-150 ease-in-out flex items-center justify-center disabled:opacity-50 shadow-sm hover:shadow-md"
+                className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition duration-150 ease-in-out flex items-center justify-center disabled:opacity-50 text-lg"
             >
                 {isDownloading ? (
                     <span className="flex items-center">
@@ -799,8 +711,14 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
                 )}
             </button>
           </div>
-          {copyStatus && <p className="text-center text-sm text-green-700 mt-2 font-semibold">{copyStatus}</p>}
-          </div>
+          {copyStatus && (
+            <div className="text-center mt-4 p-4 bg-green-900/30 border-2 border-green-500 rounded-lg">
+              <p className="text-base text-green-300 font-semibold mb-2">{copyStatus}</p>
+              <p className="text-sm text-white">
+                💡 コピー後、<a href="https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O" target="_blank" rel="noopener noreferrer" className="text-blue-300 hover:text-blue-200 underline font-medium">このGoogle Driveフォルダ</a>に新しいGoogleドキュメントを作成し、内容を貼り付けて保存してください。
+              </p>
+            </div>
+          )}
         </div>
       }
       

@@ -131,8 +131,7 @@ const App: React.FC = () => {
         mainSystemPrompt: MAIN_SYSTEM_PROMPT,
         adTextCsvFileContent: data.adTextCsvFileContent,
         adTextDirect: data.adTextDirect,
-        adTextImagesBase64: data.adTextImagesBase64,
-        adCreativeImagesBase64: data.adCreativeImagesBase64,
+        adImagesBase64: data.adImagesBase64,
         isCsvInput: !!data.adTextCsvFileContent,
         hasDirectTextInput: !!data.adTextDirect.trim(),
       });
@@ -297,9 +296,9 @@ const App: React.FC = () => {
             referenceUrls: userInput.referenceUrls,
             clientSharedInfo: userInput.clientSharedInfo,
             recheckPrompt: isRecheck ? recheckPrompt : null,
+            isChatCommerceMode: userInput.isChatCommerceMode,
             // Pass images directly for visual checking in Stage 2
-            adTextImagesBase64: userInput.adTextImagesBase64,
-            adCreativeImagesBase64: userInput.adCreativeImagesBase64
+            adImagesBase64: userInput.adImagesBase64
         });
 
         const responseText = stage2Response.text;
