@@ -7,13 +7,11 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { AdCheckInput, AdCheckStep, StepKey, OCRVerificationItem, GroundingMetadata } from './types';
 import { geminiService } from './services/geminiService';
 import { MAIN_SYSTEM_PROMPT, KNOWLEDGE_BASE_1_REQUIRED_OUTPUT, KNOWLEDGE_BASE_2_LINE_GUIDELINES, KNOWLEDGE_BASE_3_BASIC_AD_RULES, KNOWLEDGE_BASE_4_FINANCIAL_LOAN_RULES, KNOWLEDGE_BASE_5_COSMETICS_RULES, KNOWLEDGE_BASE_6_MEDICAL_RULES } from './constants';
-import { saveCheckResult } from './services/supabaseService';
 
 const App: React.FC = () => {
   const [currentStep, setCurrentStep] = useState<AdCheckStep>(AdCheckStep.Input);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = useState<{ success: boolean; message: string } | null>(null);
 
   const [userInput, setUserInput] = useState<AdCheckInput | null>(null);
   
@@ -51,7 +49,6 @@ const App: React.FC = () => {
     setCurrentStep(isFullReset ? AdCheckStep.Input : AdCheckStep.ProcessingStep3Step4); // Go to input or back to processing for re-check
     setIsLoading(false);
     setErrorMessage(null);
-    setSaveStatus(null);
     setStep2RawOcrText(null);
     setStep2NeedsVerification(false);
     setStep2VerificationItems([]);
@@ -62,9 +59,10 @@ const App: React.FC = () => {
     setRecheckPrompt('');
   };
   
-  const parseGeminiStage1Response = (responseText: string, isCsvInput: boolean, hasDirectTextInput: boolean, referenceUrls?: string) => {
+  const parseGeminiStage1Response = (responseText: string, isCsvInput: boolean, hasDirectTextInput: boolean, referenceUrls?: string): { csvText: string; ocrText: string } => {
     const csvTextMatch = responseText.match(/===== CSV_TEXT_START =====\s*([\s\S]*?)\s*===== CSV_TEXT_END =====/);
-    setStep1CsvText(csvTextMatch ? csvTextMatch[1].trim() : KNOWN_CSV_ERROR_MESSAGE);
+    const csvText = csvTextMatch ? csvTextMatch[1].trim() : KNOWN_CSV_ERROR_MESSAGE;
+    setStep1CsvText(csvText);
 
     // 参照URLフィールドに入力されたURLを表示（事実確認用のURL）
     if (referenceUrls && referenceUrls.trim()) {
@@ -100,6 +98,7 @@ const App: React.FC = () => {
     setStep2RawOcrText(rawOcr);
     setStep2CorrectedOcrText(rawOcr); 
 
+    // OCR確認が必要な場合でも、ユーザー確認を挟まずにOCRテキストをそのまま使用して自動進行
     const verificationNeededMatch = responseText.match(/⚠️ OCR確認が必要な場合:\s*([\s\S]*?)(?=\n\n正確な文字をお教えいただければ|\n✅ STEP2 完了|\n--- 内部統合処理)/);
     if (verificationNeededMatch && verificationNeededMatch[1].includes("何と記載されていますか？") && rawOcr !== KNOWN_OCR_NO_IMAGE_MESSAGE && rawOcr !== KNOWN_OCR_ERROR_MESSAGE) {
         setStep2NeedsVerification(true);
@@ -110,11 +109,13 @@ const App: React.FC = () => {
             answer: ''
         }));
         setStep2VerificationItems(items);
-        setCurrentStep(AdCheckStep.OCRVerification);
+        // ユーザー確認を挟まずに自動進行（OCRテキストをそのまま使用）
     } else {
         setStep2NeedsVerification(false);
-        setCurrentStep(AdCheckStep.ReviewStep1Step2);
     }
+    // ユーザー確認を挟まずに自動進行するため、ReviewStep1Step2には遷移しない
+    
+    return { csvText, ocrText: rawOcr };
   };
 
   const handleStartCheck = useCallback(async (data: AdCheckInput) => {
@@ -125,6 +126,7 @@ const App: React.FC = () => {
     setCurrentStep(AdCheckStep.ProcessingStep1Step2);
 
     try {
+      // Stage1: 広告テキスト抽出とOCR処理
       const stage1Response = await geminiService.runStage1_AdTextAndOCR({
         mainSystemPrompt: MAIN_SYSTEM_PROMPT,
         adTextCsvFileContent: data.adTextCsvFileContent,
@@ -134,13 +136,87 @@ const App: React.FC = () => {
         hasDirectTextInput: !!data.adTextDirect.trim(),
       });
       
-      parseGeminiStage1Response(stage1Response.text, !!data.adTextCsvFileContent, !!data.adTextDirect.trim(), data.referenceUrls);
+      const { csvText, ocrText } = parseGeminiStage1Response(stage1Response.text, !!data.adTextCsvFileContent, !!data.adTextDirect.trim(), data.referenceUrls);
+
+      // Stage1完了後、自動的にStage2を実行
+      // 解析結果を直接使用してStage2の処理を実行
+      const hasActualCsvText = csvText && csvText.trim() && csvText !== KNOWN_CSV_ERROR_MESSAGE;
+      const hasActualOcrText = ocrText && 
+                               ocrText.trim() && 
+                               ocrText !== KNOWN_OCR_ERROR_MESSAGE &&
+                               ocrText !== KNOWN_OCR_NO_IMAGE_MESSAGE;
+
+      if (!hasActualCsvText && !hasActualOcrText) {
+        setErrorMessage("広告テキストが直接入力、CSV、または画像OCRのいずれの方法でも提供されていないか、有効なテキストの解析に失敗しました。処理を続行できません。");
+        setCurrentStep(AdCheckStep.Error as any);
+        setIsLoading(false);
+        return;
+      }
+
+      // 広告テキストを結合
+      const combinedLines = [];
+      if (hasActualCsvText) {
+        combinedLines.push(...csvText.split('\n'));
+      }
+      if (hasActualOcrText) {
+        combinedLines.push(...ocrText.split('\n'));
+      }
+      
+      const uniqueLines = Array.from(new Set(combinedLines.map(line => line.trim()).filter(line => line !== '')));
+      const ad_text_for_gemini = uniqueLines.join('\n');
+
+      if (!ad_text_for_gemini.trim()) {
+        setErrorMessage("処理可能な有効な広告テキストがありません。入力内容を確認してください。");
+        setCurrentStep(AdCheckStep.Error as any);
+        setIsLoading(false);
+        return;
+      }
+
+      setFinalAdText(ad_text_for_gemini);
+      setCurrentStep(AdCheckStep.ProcessingStep3Step4);
+
+      // Stage2: 事実情報取得とレポート生成
+      try {
+        const stage2Response = await geminiService.runStage2_FactFindAndReport({
+          mainSystemPrompt: MAIN_SYSTEM_PROMPT,
+          knowledgeBase1: KNOWLEDGE_BASE_1_REQUIRED_OUTPUT,
+          knowledgeBase2: KNOWLEDGE_BASE_2_LINE_GUIDELINES,
+          knowledgeBase3: KNOWLEDGE_BASE_3_BASIC_AD_RULES,
+          knowledgeBase4: KNOWLEDGE_BASE_4_FINANCIAL_LOAN_RULES,
+          knowledgeBase5: KNOWLEDGE_BASE_5_COSMETICS_RULES,
+          knowledgeBase6: KNOWLEDGE_BASE_6_MEDICAL_RULES,
+          finalAdText: ad_text_for_gemini,
+          referenceUrls: data.referenceUrls,
+          clientSharedInfo: data.clientSharedInfo,
+          recheckPrompt: null,
+          adTextImagesBase64: data.adTextImagesBase64,
+          adCreativeImagesBase64: data.adCreativeImagesBase64
+        });
+
+        const responseText = stage2Response.text;
+        
+        const step3Match = responseText.match(/===== CLIENT_SHARED_INFO_SUMMARY =====\s*([\s\S]*?)\s*===== FACT_BASE_END =====/);
+        setStep3FactBase(step3Match ? step3Match[0].trim() : "システムからのステップ3結果の解析に失敗しました。");
+        setStep3GroundingMetadata(stage2Response.groundingMetadata || null);
+
+        const step4Match = responseText.match(/## 1\. 認識した広告内容\s*([\s\S]*?)(?=🎉 Zeals 会話型広告 Wチェック完了|$)/);
+        const finalReportContent = step4Match ? step4Match[0].trim() : "システムからのステップ4最終レポートの解析に失敗しました。";
+        setStep4FinalReport(finalReportContent);
+        
+        setCurrentStep(AdCheckStep.Complete);
+
+      } catch (error) {
+        console.error("ステージ2でのエラー:", error);
+        setErrorMessage(`事実情報取得/レポート生成中にエラーが発生しました: ${error instanceof Error ? error.message : String(error)}`);
+        setCurrentStep(AdCheckStep.Error as any);
+      } finally {
+        setIsLoading(false);
+      }
 
     } catch (error) {
       console.error("ステージ1でのエラー:", error);
       setErrorMessage(`広告テキスト/OCR処理中にエラーが発生しました: ${error instanceof Error ? error.message : String(error)}`);
       setCurrentStep(AdCheckStep.Error as any);
-    } finally {
       setIsLoading(false);
     }
   }, []);
@@ -240,43 +316,6 @@ const App: React.FC = () => {
         }
         setStep4FinalReport(finalReportContent);
         
-        // NG項目がある場合、Supabaseに保存
-        try {
-          const saveResult = await saveCheckResult({
-            adText: ad_text_for_gemini,
-            finalReport: finalReportContent,
-            step3FactBase: step3Match ? step3Match[0].trim() : null,
-            referenceUrls: userInput.referenceUrls || null,
-            clientSharedInfo: userInput.clientSharedInfo || null,
-          });
-          
-          if (saveResult.success) {
-            setSaveStatus({
-              success: true,
-              message: `✅ NG項目をSupabaseに保存しました（ID: ${saveResult.checkId?.substring(0, 8)}...）`,
-            });
-            // 5秒後に通知を消す
-            setTimeout(() => setSaveStatus(null), 5000);
-          } else {
-            // NG項目がない場合は通知しない（正常な動作）
-            if (saveResult.error && !saveResult.error.includes('NG項目が見つかりませんでした')) {
-              setSaveStatus({
-                success: false,
-                message: `⚠️ Supabaseへの保存に失敗: ${saveResult.error}`,
-              });
-              setTimeout(() => setSaveStatus(null), 5000);
-            }
-          }
-        } catch (saveError) {
-          // 保存エラーは処理を止めない（チェック結果の表示は続行）
-          console.error('Supabase保存エラー（処理は続行）:', saveError);
-          setSaveStatus({
-            success: false,
-            message: `⚠️ Supabaseへの保存中にエラーが発生しました`,
-          });
-          setTimeout(() => setSaveStatus(null), 5000);
-        }
-        
         setCurrentStep(AdCheckStep.Complete);
 
     } catch (error) {
@@ -323,18 +362,18 @@ const App: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen container mx-auto p-4 flex flex-col items-center">
+    <div className="min-h-screen container mx-auto p-4 flex flex-col items-center bg-white">
       <header className="w-full mb-8 text-center">
-        <h1 className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
+        <h1 className="text-5xl font-bold text-blue-600">
           AI広告リーガルチェックツール
         </h1>
-        <p className="text-slate-400 mt-2">広告の法的およびコンプライアンスレビューを自動化します。</p>
+        <p className="text-gray-700 mt-2 font-medium">広告の法的およびコンプライアンスレビューを自動化します。</p>
         <div className="mt-3">
           <a 
             href="https://www.notion.so/zeals-ai/AI-Ver2-2afd8ab456c081359572e583800c7b84"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-purple-400 hover:text-purple-300 underline text-sm flex items-center justify-center gap-1 transition-colors"
+            className="text-blue-600 hover:text-blue-700 underline text-sm flex items-center justify-center gap-1 transition-colors font-semibold"
           >
             <span>📖</span> AIチェックマニュアルはこちら (Notion)
           </a>
@@ -343,19 +382,13 @@ const App: React.FC = () => {
 
       {isLoading && <LoadingSpinner />}
 
-      <main className="w-full max-w-4xl bg-slate-800 shadow-2xl rounded-lg p-6">
+      <main className="w-full max-w-4xl bg-white shadow-lg rounded-xl p-6 border border-gray-200">
         <Stepper currentStep={currentStep} />
 
         {errorMessage && (
-          <div className="bg-red-700 border border-red-900 text-red-100 px-4 py-3 rounded relative mb-4" role="alert">
+          <div className="bg-red-50 border-l-4 border-red-500 text-red-800 px-4 py-3 rounded relative mb-4 shadow-sm" role="alert">
             <strong className="font-bold">エラー: </strong>
             <span className="block sm:inline">{errorMessage}</span>
-          </div>
-        )}
-
-        {saveStatus && (
-          <div className={`${saveStatus.success ? 'bg-green-700 border-green-900 text-green-100' : 'bg-yellow-700 border-yellow-900 text-yellow-100'} border px-4 py-3 rounded relative mb-4`} role="alert">
-            <span className="block sm:inline">{saveStatus.message}</span>
           </div>
         )}
 
@@ -382,13 +415,13 @@ const App: React.FC = () => {
          {currentStep !== AdCheckStep.Input && (
             <button
                 onClick={() => resetState(true)}
-                className="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition duration-150 ease-in-out w-full"
+                className="mt-8 bg-white hover:bg-gray-50 text-blue-600 font-bold py-3 px-6 rounded-lg transition duration-150 ease-in-out w-full border-2 border-blue-600 shadow-sm hover:shadow-md"
             >
                 新しいチェックを開始
             </button>
         )}
       </main>
-      <footer className="w-full text-center mt-12 pb-8 text-slate-500">
+      <footer className="w-full text-center mt-12 pb-8 text-gray-600 font-medium">
         <p>&copy; {new Date().getFullYear()} AI広告リーガルチェックツール. Powered by Gemini.</p>
       </footer>
     </div>

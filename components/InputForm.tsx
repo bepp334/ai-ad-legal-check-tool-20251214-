@@ -105,6 +105,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
     setAdImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
+
   const addReferenceUrl = () => {
     const trimmedUrl = newReferenceUrl.trim();
     if (!trimmedUrl) return;
@@ -215,18 +216,18 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
             </p>
             <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-600 border-dashed rounded-md">
               <div className="space-y-1 text-center">
-                <svg className="mx-auto h-12 w-12 text-slate-500" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
                   <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <div className="flex text-sm text-slate-500">
-                  <label htmlFor="adTextCsvFile" className="relative cursor-pointer bg-slate-700 rounded-md font-medium text-purple-400 hover:text-purple-300 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-offset-slate-800 focus-within:ring-purple-500 px-1">
+                <div className="flex text-sm text-gray-600">
+                  <label htmlFor="adTextCsvFile" className="relative cursor-pointer bg-blue-600 rounded-md font-medium text-white hover:bg-blue-700 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-offset-gray-50 focus-within:ring-blue-500 px-3 py-1 shadow-sm">
                     <span>ファイルをアップロード</span>
                     <input id="adTextCsvFile" name="adTextCsvFile" type="file" className="sr-only" accept=".csv" onChange={handleCsvFileChange} />
                   </label>
-                  <p className="pl-1">またはドラッグ＆ドロップ</p>
+                  <p className="pl-1 self-center">またはドラッグ＆ドロップ</p>
                 </div>
-                <p className="text-xs text-slate-600">CSV 最大10MB</p>
-                {csvFileName && <p className="text-sm text-slate-400 mt-2">選択中: {csvFileName}</p>}
+                <p className="text-xs text-gray-500">CSV 最大10MB</p>
+                {csvFileName && <p className="text-sm text-gray-700 mt-2 font-medium">選択中: {csvFileName}</p>}
               </div>
             </div>
           </div>
