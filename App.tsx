@@ -369,6 +369,18 @@ const App: React.FC = () => {
           AI広告リーガルチェックツール
         </h1>
         <p className="text-gray-700 mt-2 font-medium">広告の法的およびコンプライアンスレビューを自動化します。</p>
+        <p className="text-gray-600 mt-2 text-sm">
+          ポップアップ・リッチメニュー・背景画像のチェックはGeminiのAIチェックでお願いします
+          <br />
+          <a 
+            href="https://gemini.google.com/gem/1-2Vfhl0V49_uy4SidXKYFhgn7PGUIowy?usp=sharing"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:text-blue-700 underline"
+          >
+            https://gemini.google.com/gem/1-2Vfhl0V49_uy4SidXKYFhgn7PGUIowy?usp=sharing
+          </a>
+        </p>
         <div className="mt-3">
           <a 
             href="https://www.notion.so/zeals-ai/AI-Ver2-2afd8ab456c081359572e583800c7b84"
