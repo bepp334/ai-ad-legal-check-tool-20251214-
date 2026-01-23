@@ -278,6 +278,9 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
   const [editableOcrText, setEditableOcrText] = useState<string>('');
   const [copyStatus, setCopyStatus] = useState<string>('');
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [isStep1Open, setIsStep1Open] = useState<boolean>(false);
+  const [isStep2Open, setIsStep2Open] = useState<boolean>(false);
+  const [isStep3Open, setIsStep3Open] = useState<boolean>(false);
 
   useEffect(() => {
     setEditableOcrText(getStepData('step2CorrectedOcrText') || getStepData('step2RawOcrText') || '');
@@ -533,7 +536,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
     }
   };
 
-  const renderSimpleContent = (title: string, dataKey: StepKey | StepKey[]) => {
+  const renderSimpleContent = (title: string, dataKey: StepKey | StepKey[], isOpen: boolean, setIsOpen: (open: boolean) => void) => {
     const keys = Array.isArray(dataKey) ? dataKey : [dataKey];
     const dataArray = keys.map(k => getStepData(k)).filter(d => d !== null && d.trim() !== '');
     if (dataArray.length === 0) return null;
@@ -541,9 +544,26 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
     const content = dataArray.join('\n\n---\n\n');
 
     return (
-      <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-        <h3 className="text-xl font-semibold text-gray-900 mb-3">{title}</h3>
-        <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed border border-gray-200">{content}</pre>
+      <div className="mb-6 border border-gray-300 rounded-lg bg-white shadow-sm overflow-hidden">
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="w-full p-4 flex items-center justify-between text-left bg-gray-50 hover:bg-gray-100 transition-colors"
+        >
+          <h3 className="text-xl font-semibold text-gray-900">{title}</h3>
+          <svg
+            className={`w-5 h-5 text-gray-600 transition-transform ${isOpen ? 'transform rotate-180' : ''}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        {isOpen && (
+          <div className="p-4">
+            <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed border border-gray-200">{content}</pre>
+          </div>
+        )}
       </div>
     );
   };
@@ -557,37 +577,54 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
   return (
     <div className="mt-6 space-y-6">
       { showStep1 && 
-        renderSimpleContent("ステップ1: 抽出された広告テキスト", ['step1CsvText', 'step1DetectedUrls', 'step1ClientInfo'])
+        renderSimpleContent("ステップ1: 抽出された広告テキスト", ['step1CsvText', 'step1DetectedUrls', 'step1ClientInfo'], isStep1Open, setIsStep1Open)
       }
 
       { showStep2 && (
-        <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-          <h3 className="text-xl font-semibold text-gray-900 mb-3">ステップ2: OCR結果</h3>
-          {currentAppStep === AdCheckStep.OCRVerification || (currentAppStep === AdCheckStep.ReviewStep1Step2 && step2NeedsVerification) ? (
-            <>
-              <p className="text-amber-700 mb-2 text-sm font-medium bg-amber-50 p-3 rounded-md border border-amber-200">
-                OCR処理により、いくつかの曖昧な箇所が特定されました。必要に応じて以下のテキストを確認・修正してください。
-                （システムプロンプトでは「[不明箇所1]: 何と記載されていますか？」といった質問形式が指定されていますが、
-                このUIでは簡略化のため、下のテキストエリアでOCRテキスト全体を直接編集して修正してください。）
-              </p>
-              <textarea
-                value={editableOcrText}
-                onChange={handleOcrTextChange}
-                rows={10}
-                className="w-full p-3 bg-white border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-400"
-                aria-label="編集可能なOCRテキスト"
-              />
-              <button
-                onClick={onOcrVerificationSubmit}
-                className="mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-150 ease-in-out shadow-sm hover:shadow-md"
-              >
-                OCRテキストを確定
-              </button>
-            </>
-          ) : (
-            <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed border border-gray-200">
-                {getStepData('step2CorrectedOcrText') || getStepData('step2RawOcrText')}
-            </pre>
+        <div className="mb-6 border border-gray-300 rounded-lg bg-white shadow-sm overflow-hidden">
+          <button
+            onClick={() => setIsStep2Open(!isStep2Open)}
+            className="w-full p-4 flex items-center justify-between text-left bg-gray-50 hover:bg-gray-100 transition-colors"
+          >
+            <h3 className="text-xl font-semibold text-gray-900">ステップ2: OCR結果</h3>
+            <svg
+              className={`w-5 h-5 text-gray-600 transition-transform ${isStep2Open ? 'transform rotate-180' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          {isStep2Open && (
+            <div className="p-4">
+              {currentAppStep === AdCheckStep.OCRVerification || (currentAppStep === AdCheckStep.ReviewStep1Step2 && step2NeedsVerification) ? (
+                <>
+                  <p className="text-amber-700 mb-2 text-sm font-medium bg-amber-50 p-3 rounded-md border border-amber-200">
+                    OCR処理により、いくつかの曖昧な箇所が特定されました。必要に応じて以下のテキストを確認・修正してください。
+                    （システムプロンプトでは「[不明箇所1]: 何と記載されていますか？」といった質問形式が指定されていますが、
+                    このUIでは簡略化のため、下のテキストエリアでOCRテキスト全体を直接編集して修正してください。）
+                  </p>
+                  <textarea
+                    value={editableOcrText}
+                    onChange={handleOcrTextChange}
+                    rows={10}
+                    className="w-full p-3 bg-white border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-400"
+                    aria-label="編集可能なOCRテキスト"
+                  />
+                  <button
+                    onClick={onOcrVerificationSubmit}
+                    className="mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-150 ease-in-out shadow-sm hover:shadow-md"
+                  >
+                    OCRテキストを確定
+                  </button>
+                </>
+              ) : (
+                <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 p-3 rounded-md shadow-sm leading-relaxed border border-gray-200">
+                    {getStepData('step2CorrectedOcrText') || getStepData('step2RawOcrText')}
+                </pre>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -603,48 +640,65 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
 
 
       { showStep3 && 
-         <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-          <h3 className="text-xl font-semibold text-gray-900 mb-3">ステップ3: 事実確認サマリー</h3>
-           <RenderMarkdownReport report={getStepData('step3FactBase')!} />
-           
-           {/* 注釈: 事実確認サマリーの説明 */}
-           <div className="mt-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded-md">
-             <p className="text-xs text-gray-700 italic">
-               💡 この情報は、ウェブスクレイピング（参照URLからの情報取得）とウェブ検索（Google検索）の結果です。この情報をもとにチェックを実行しました。
-             </p>
-           </div>
-           
-           {/* 情報キー表の説明 */}
-           {getStepData('step3FactBase')?.includes('情報キー') && (
-             <div className="mt-4 p-3 bg-amber-50 border-l-4 border-amber-500 rounded-md">
-               <p className="text-xs text-gray-700 font-medium">
-                 ⚠️ この表はチェック結果ではなく、チェックを行うにあたって事前の情報の整合性を判断するための表です。実際のチェック結果は下の「ステップ4: 最終広告チェックレポート」をご覧ください。
-               </p>
-             </div>
-           )}
-           
-           {/* Grounding Sources Section */}
-           {groundingMetadata && groundingMetadata.groundingChunks && groundingMetadata.groundingChunks.length > 0 && (
-             <div className="mt-6 pt-4 border-t border-gray-300">
-               <h4 className="text-sm font-semibold text-gray-700 mb-3">📚 参照されたWebソース (Google Search Grounding)</h4>
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                 {groundingMetadata.groundingChunks.map((chunk, idx) => (
-                   chunk.web ? (
-                     <a 
-                       key={idx} 
-                       href={chunk.web.uri} 
-                       target="_blank" 
-                       rel="noopener noreferrer" 
-                       className="flex items-center p-2 rounded-md bg-blue-50 hover:bg-blue-100 transition-colors text-xs text-blue-700 group border border-blue-200 shadow-sm"
-                     >
-                       <span className="flex-1 truncate mr-2 font-medium">{chunk.web.title || chunk.web.uri}</span>
-                       <span className="text-blue-600 group-hover:text-blue-800">↗</span>
-                     </a>
-                   ) : null
-                 ))}
-               </div>
-             </div>
-           )}
+         <div className="mb-6 border border-gray-300 rounded-lg bg-white shadow-sm overflow-hidden">
+          <button
+            onClick={() => setIsStep3Open(!isStep3Open)}
+            className="w-full p-4 flex items-center justify-between text-left bg-gray-50 hover:bg-gray-100 transition-colors"
+          >
+            <h3 className="text-xl font-semibold text-gray-900">ステップ3: 事実確認サマリー</h3>
+            <svg
+              className={`w-5 h-5 text-gray-600 transition-transform ${isStep3Open ? 'transform rotate-180' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          {isStep3Open && (
+            <div className="p-4">
+              <RenderMarkdownReport report={getStepData('step3FactBase')!} />
+              
+              {/* 注釈: 事実確認サマリーの説明 */}
+              <div className="mt-4 p-3 bg-blue-50 border-l-4 border-blue-500 rounded-md">
+                <p className="text-xs text-gray-700 italic">
+                  💡 この情報は、ウェブスクレイピング（参照URLからの情報取得）とウェブ検索（Google検索）の結果です。この情報をもとにチェックを実行しました。
+                </p>
+              </div>
+              
+              {/* 情報キー表の説明 */}
+              {getStepData('step3FactBase')?.includes('情報キー') && (
+                <div className="mt-4 p-3 bg-amber-50 border-l-4 border-amber-500 rounded-md">
+                  <p className="text-xs text-gray-700 font-medium">
+                    ⚠️ この表はチェック結果ではなく、チェックを行うにあたって事前の情報の整合性を判断するための表です。実際のチェック結果は下の「ステップ4: 最終広告チェックレポート」をご覧ください。
+                  </p>
+                </div>
+              )}
+              
+              {/* Grounding Sources Section */}
+              {groundingMetadata && groundingMetadata.groundingChunks && groundingMetadata.groundingChunks.length > 0 && (
+                <div className="mt-6 pt-4 border-t border-gray-300">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-3">📚 参照されたWebソース (Google Search Grounding)</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {groundingMetadata.groundingChunks.map((chunk, idx) => (
+                      chunk.web ? (
+                        <a 
+                          key={idx} 
+                          href={chunk.web.uri} 
+                          target="_blank" 
+                          rel="noopener noreferrer" 
+                          className="flex items-center p-2 rounded-md bg-blue-50 hover:bg-blue-100 transition-colors text-xs text-blue-700 group border border-blue-200 shadow-sm"
+                        >
+                          <span className="flex-1 truncate mr-2 font-medium">{chunk.web.title || chunk.web.uri}</span>
+                          <span className="text-blue-600 group-hover:text-blue-800">↗</span>
+                        </a>
+                      ) : null
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       }
 
@@ -748,29 +802,29 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
             return <RenderMarkdownReport report={newReportLines.join('\n')} />;
           })()}
           <div className="mt-6 space-y-4">
-            {/* Notion保存案内 */}
+            {/* Googleドキュメント保存案内 */}
             <div className="bg-blue-50 border-l-4 border-blue-600 rounded-md p-4 mb-4 shadow-sm">
               <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center">
                 <span className="mr-2">📝</span>
-                Notionデータベースへの保存方法
+                Googleドキュメントへの保存方法
               </h4>
               <ol className="text-xs text-gray-700 space-y-2 list-decimal list-inside ml-2">
                 <li>
-                  以下のNotionURLを開いてください：
+                  以下のGoogle Driveフォルダを開いてください：
                   <br />
                   <a 
-                    href="https://www.notion.so/zeals-ai/2d6d8ab456c080509b25d9bbe6509c7d?v=2d6d8ab456c08028a797000c808b1ca1&source=copy_link" 
+                    href="https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O" 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="text-blue-600 hover:text-blue-700 underline break-all font-semibold"
                   >
-                    https://www.notion.so/zeals-ai/2d6d8ab456c080509b25d9bbe6509c7d
+                    https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O
                   </a>
                 </li>
-                <li>そのデータベースで新しいNotionページを作成してください</li>
-                <li>「レポートをコピー」ボタンでコピーした内容を、作成したNotionページにペーストしてください</li>
-                <li>Notionページのタイトルは、判別がつけば何でも構いません</li>
-                <li>ペーストしたら、そのNotionページのURLをセールスフォースの「チェック記録URL」欄に記載してください</li>
+                <li>そのフォルダ内で新しいGoogleドキュメントを作成してください</li>
+                <li>「レポートをコピー」ボタンでコピーした内容を、作成したGoogleドキュメントにペーストしてください</li>
+                <li>Googleドキュメントのタイトルは、判別がつけば何でも構いません</li>
+                <li>ペーストしたら、そのGoogleドキュメントのURLをセールスフォースの「チェック記録URL」欄に記載してください</li>
               </ol>
             </div>
             
