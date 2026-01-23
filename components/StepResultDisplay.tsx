@@ -210,8 +210,8 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       fullReport += reportText;
       
       await navigator.clipboard.writeText(fullReport);
-      setCopyStatus('コピーしました！');
-      setTimeout(() => setCopyStatus(''), 2000);
+      setCopyStatus('コピーしました！以下のGoogle DriveフォルダにGoogleドキュメントを作成して貼り付けてください: https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O');
+      setTimeout(() => setCopyStatus(''), 8000);
     } catch (err) {
       setCopyStatus('コピーに失敗しました。');
       console.error('クリップボードへのコピーに失敗:', err);
@@ -353,7 +353,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
                 onClick={handleCopyToClipboard}
                 className="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-6 rounded transition duration-150 ease-in-out"
             >
-                レポートをコピー
+                レポートをコピー（Googleドキュメント用）
             </button>
             <button
                 onClick={handleDownloadDocx}
@@ -373,7 +373,14 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
                 )}
             </button>
           </div>
-          {copyStatus && <p className="text-center text-sm text-green-400 mt-2">{copyStatus}</p>}
+          {copyStatus && (
+            <div className="text-center mt-2">
+              <p className="text-sm text-green-400 mb-2">{copyStatus}</p>
+              <p className="text-xs text-slate-400">
+                💡 コピー後、<a href="https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 underline">このGoogle Driveフォルダ</a>に新しいGoogleドキュメントを作成し、内容を貼り付けて保存してください。
+              </p>
+            </div>
+          )}
         </div>
       }
       

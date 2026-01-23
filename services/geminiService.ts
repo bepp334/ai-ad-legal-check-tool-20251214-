@@ -38,8 +38,7 @@ interface Stage1Params {
   mainSystemPrompt: string;
   adTextCsvFileContent: string | null;
   adTextDirect: string;
-  adTextImagesBase64: string[] | null; 
-  adCreativeImagesBase64: string[] | null; // Array of base64 for ad creative images
+  adImagesBase64: string[] | null; // Base64 encoded ad images (message blocks or creative images)
   isCsvInput: boolean; 
   hasDirectTextInput: boolean;
 }
@@ -56,8 +55,8 @@ interface Stage2Params {
   referenceUrls: string;
   clientSharedInfo: string;
   recheckPrompt: string | null;
-  adTextImagesBase64: string[] | null; 
-  adCreativeImagesBase64: string[] | null;
+  isChatCommerceMode: boolean; // チャットコマースモード
+  adImagesBase64: string[] | null; // Base64 encoded ad images (message blocks or creative images)
 }
 
 const runStage1_AdTextAndOCR = async (params: Stage1Params): Promise<GeminiStage1Response> => {
@@ -65,8 +64,7 @@ const runStage1_AdTextAndOCR = async (params: Stage1Params): Promise<GeminiStage
     mainSystemPrompt, 
     adTextCsvFileContent, 
     adTextDirect, 
-    adTextImagesBase64,
-    adCreativeImagesBase64, 
+    adImagesBase64,
     isCsvInput,
     hasDirectTextInput
   } = params;
@@ -84,33 +82,21 @@ const runStage1_AdTextAndOCR = async (params: Stage1Params): Promise<GeminiStage
   let imagePromptParts = "";
   let hasAnyImage = false;
 
-  if ((adTextImagesBase64 && adTextImagesBase64.length > 0) || (adCreativeImagesBase64 && adCreativeImagesBase64.length > 0)) {
+  if (adImagesBase64 && adImagesBase64.length > 0) {
     hasAnyImage = true;
     imagePromptParts += `\n\nユーザーは以下の画像を提供しました:\n`;
-    if (adTextImagesBase64 && adTextImagesBase64.length > 0) {
-      imagePromptParts += `- 広告テキストのスクリーンショットとして ${adTextImagesBase64.length} 枚の画像。\n`;
-      adTextImagesBase64.forEach((base64Str, index) => {
-        const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
-        if (!mimeTypeMatch) throw new Error(`広告テキスト画像 ${index + 1} の無効なBase64文字列です: MIMEタイプが見つからないかサポートされていません。`);
-        const mimeType = mimeTypeMatch[1];
-        const base64Data = base64Str.substring(mimeTypeMatch[0].length);
-        contents.push({ inlineData: { mimeType, data: base64Data } });
-      });
-    }
-    if (adCreativeImagesBase64 && adCreativeImagesBase64.length > 0) {
-      imagePromptParts += `- 広告クリエイティブとして ${adCreativeImagesBase64.length} 枚の画像。\n`;
-      adCreativeImagesBase64.forEach((base64Str, index) => {
-        const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
-        if (!mimeTypeMatch) throw new Error(`広告クリエイティブ画像 ${index + 1} の無効なBase64文字列です: MIMEタイプが見つからないかサポートされていません。`);
-        const mimeType = mimeTypeMatch[1];
-        const base64Data = base64Str.substring(mimeTypeMatch[0].length);
-        contents.push({ inlineData: { mimeType, data: base64Data } });
-      });
-    }
+    imagePromptParts += `- メッセージブロックのスクリーンショット、またはクリエイティブ画像として ${adImagesBase64.length} 枚の画像。\n`;
+    adImagesBase64.forEach((base64Str, index) => {
+      const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
+      if (!mimeTypeMatch) throw new Error(`広告画像 ${index + 1} の無効なBase64文字列です: MIMEタイプが見つからないかサポートされていません。`);
+      const mimeType = mimeTypeMatch[1];
+      const base64Data = base64Str.substring(mimeTypeMatch[0].length);
+      contents.push({ inlineData: { mimeType, data: base64Data } });
+    });
     imagePromptParts += `これらのすべての画像に対してOCRを実行してください。\n`;
     imagePromptParts += `認識されたすべてのテキストを、画像間の区切りや「画像N:」のような接頭辞を一切含めずに、単一の連続したテキストブロックとして結合してください。\n`;
     imagePromptParts += `この結合されたOCR結果のみを「===== OCR_TEXT_START =====」と「===== OCR_TEXT_END =====」の間に配置してください。\n`;
-    imagePromptParts += `例:\n広告テキスト画像1の内容が「こんにちは」、広告クリエイティブ画像1の内容が「世界」の場合、出力は以下のようになります:\n`;
+    imagePromptParts += `例:\n画像1の内容が「こんにちは」、画像2の内容が「世界」の場合、出力は以下のようになります:\n`;
     imagePromptParts += `\`\`\`\n===== OCR_TEXT_START =====\nこんにちは\n世界\n===== OCR_TEXT_END =====\n\`\`\`\n\n`;
     imagePromptParts += `通常通り、OCR品質チェック結果と、ユーザー確認が必要な場合の「⚠️ OCR確認が必要な場合」セクション（具体的な質問を含む）も、この結合されたテキスト全体に基づいて生成してください。`;
   }
@@ -175,8 +161,8 @@ const runStage2_FactFindAndReport = async (params: Stage2Params): Promise<Gemini
     referenceUrls,
     clientSharedInfo,
     recheckPrompt,
-    adTextImagesBase64,
-    adCreativeImagesBase64
+    isChatCommerceMode,
+    adImagesBase64
   } = params;
 
   let contextMessage = `
@@ -207,6 +193,41 @@ ${finalAdText}
 `;
   }
 
+  // チャットコマースモードの場合、特有表現の除外ルールを追加
+  if (isChatCommerceMode) {
+    contextMessage += `
+
+## !! チャットコマース特有表現の定義と評価ルール !!
+**【重要】このチェックはポップアップ・リッチメニュー・背景画像モードです。以下の表現は「参照情報との差異」評価において除外対象とします**
+
+### 除外対象表現（OKとして扱う）
+1. **LINE誘導表現**
+   - 「LINEで無料診断」「LINEで相談」「LINEでチェック」「LINEで相性診断」「LINEで適性診断」
+   - 「LINEで確認」「LINEでお得情報」「LINEで詳細」「LINEで診断」「LINEでテスト」
+   - **「LINEで無料」**（一律で問題なしとして扱う）等
+   
+2. **手軽さ・簡便性の表現**
+   - 「カンタン30秒」「手軽にすぐに」「簡単3分」「簡単診断」
+   - 「今すぐ」「すぐに分かる」「お手軽」「気軽に」等
+   
+3. **個別診断・パーソナライズ表現**
+   - 「あなたに合った〇〇を診断」「あなた専用の〇〇」「自分にぴったりの〇〇」「自分に合った〇〇」
+   - 「個別診断」「パーソナル診断」「相性診断」「適性診断」「オーダーメイド」
+   - 「ぴったりのプラン」「最適なプラン」「あなたにおすすめの〇〇」等
+   
+4. **LINEサービス提供表現**
+   - 「LINEでサポート」「LINE限定」「LINEだけの特典」
+   - 「LINEで受け取り」「LINEで申込み」「LINEでお手続き」等
+
+5. **チャットコマース体験訴求表現**
+   - 「〇〇が知りたい！」「〇〇を見つけよう」「〇〇をチェック」
+   - 「あなたはどのタイプ？」「どちらがお得？」「比較してみよう」等
+
+**これらの表現が広告テキスト内に含まれていても、NGとして指摘しないでください。チャットコマース特有の誘導表現として許容されます。**
+
+`;
+  }
+
   contextMessage += `
 
 **特に「KNOWLEDGE_BASE_2_LINE_GUIDELINES」（LINE広告審査ガイドライン）のチェックに関して、以下の指示を厳守してください:**
@@ -221,12 +242,18 @@ ${finalAdText}
 2. 次に、この \`ad_text\` と提供された参照URLおよびクライアント共有情報を使用して、ステップ3（事実情報取得）を実行してください。
    **【重要】** 参照URLが提供されている場合、URL contextツールを使用してそれらのURLの内容を取得・分析してください。プロンプト内に含まれるURLは自動的に取得されます。取得した内容を事実確認の根拠として使用してください。
 3. 最後に、ステップ3で得られた事実情報データベースと生成された \`ad_text\` を使用して、ステップ4（チェックリスト評価＆最終レポート）を実行してください。このステップでは、追加されたナレッジベース（①、②、③）を厳密に使用してください。
-4. **【画像ダイレクトチェック】** 今回は「広告テキスト」だけでなく「広告クリエイティブ画像」も同時に提供しています。テキストOCRの結果だけでなく、**画像そのものを視覚的に分析**し、デザイン上の問題点（視認性、誤認させる配置など）や、テキストには含まれないが画像に含まれる文言のリーガルチェックも行ってください。
-5. **広告内容が金融・ローン業界に該当すると判断した場合に限り、ナレッジベース④を適用してください。**
+4. **【画像ダイレクトチェック】** 画像（メッセージブロックのスクリーンショットやクリエイティブ画像）が提供されている場合、テキストOCRの結果だけでなく、**画像そのものを視覚的に分析**し、デザイン上の問題点（視認性、誤認させる配置など）や、テキストには含まれないが画像に含まれる文言のリーガルチェックも行ってください。
+5. ${isChatCommerceMode ? '**【重要】チャットコマースモードのため、金融・ローン業界のガイドライン（ナレッジベース④）は適用しないでください。**' : '**広告内容が金融・ローン業界に該当すると判断した場合に限り、ナレッジベース④を適用してください。**'}
 6. **広告内容が「化粧品」「健康食品」「美容関連」「医薬部外品」など、薬機法（旧薬事法）や景品表示法の対象となる商材の場合に限り、ナレッジベース⑤を適用してください。**
 7. **広告内容が「医療」「クリニック」「歯科」「病院」「美容外科」などの案件の場合に限り、ナレッジベース⑥を適用してください。**
 
 元のシステムプロンプトで指定された通り、ステップ3の結果とステップ4の完全な最終レポートを出力してください。
+`;
+
+  // チャットコマースモードの場合、knowledgeBase4（貸金業法ガイドライン）を除外
+  const knowledgeBase4Section = isChatCommerceMode ? '' : `
+${knowledgeBase4}
+**※上記のナレッジベース④は、広告対象が「金融業界（特にローン・貸金・カードローンなど）」である場合のみ適用してください。それ以外の業界の場合は、このナレッジベース④は完全に無視してください。**
 `;
 
   const fullPromptForStage2 = `${mainSystemPrompt}
@@ -236,10 +263,7 @@ ${knowledgeBase1}
 ${knowledgeBase2}
 
 ${knowledgeBase3}
-
-${knowledgeBase4}
-**※上記のナレッジベース④は、広告対象が「金融業界（特にローン・貸金・カードローンなど）」である場合のみ適用してください。それ以外の業界の場合は、このナレッジベース④は完全に無視してください。**
-
+${knowledgeBase4Section}
 ${knowledgeBase5}
 **※上記のナレッジベース⑤は、広告対象が「化粧品」「健康食品」「美容関連」など、薬機法（旧薬事法）や景品表示法の対象となる商材の場合のみ適用してください。それ以外の業界の場合は、このナレッジベース⑤は完全に無視してください。**
 
@@ -251,18 +275,8 @@ ${contextMessage}`;
   const contents: Part[] = [];
 
   // Add images to Stage 2 call for direct visual checking
-  if (adTextImagesBase64 && adTextImagesBase64.length > 0) {
-    adTextImagesBase64.forEach(base64Str => {
-      const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
-      if (mimeTypeMatch) {
-        const mimeType = mimeTypeMatch[1];
-        const base64Data = base64Str.substring(mimeTypeMatch[0].length);
-        contents.push({ inlineData: { mimeType, data: base64Data } });
-      }
-    });
-  }
-  if (adCreativeImagesBase64 && adCreativeImagesBase64.length > 0) {
-    adCreativeImagesBase64.forEach(base64Str => {
+  if (adImagesBase64 && adImagesBase64.length > 0) {
+    adImagesBase64.forEach(base64Str => {
       const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
       if (mimeTypeMatch) {
         const mimeType = mimeTypeMatch[1];
@@ -319,18 +333,8 @@ ${urls.map(url => `- ${url}`).join('\n')}
       const step3Contents: Part[] = [];
       
       // 画像も含める（事実確認に必要）
-      if (adTextImagesBase64 && adTextImagesBase64.length > 0) {
-        adTextImagesBase64.forEach(base64Str => {
-          const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
-          if (mimeTypeMatch) {
-            const mimeType = mimeTypeMatch[1];
-            const base64Data = base64Str.substring(mimeTypeMatch[0].length);
-            step3Contents.push({ inlineData: { mimeType, data: base64Data } });
-          }
-        });
-      }
-      if (adCreativeImagesBase64 && adCreativeImagesBase64.length > 0) {
-        adCreativeImagesBase64.forEach(base64Str => {
+      if (adImagesBase64 && adImagesBase64.length > 0) {
+        adImagesBase64.forEach(base64Str => {
           const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
           if (mimeTypeMatch) {
             const mimeType = mimeTypeMatch[1];
@@ -369,10 +373,7 @@ ${knowledgeBase1}
 ${knowledgeBase2}
 
 ${knowledgeBase3}
-
-${knowledgeBase4}
-**※上記のナレッジベース④は、広告対象が「金融業界（特にローン・貸金・カードローンなど）」である場合のみ適用してください。それ以外の業界の場合は、このナレッジベース④は完全に無視してください。**
-
+${knowledgeBase4Section}
 ${knowledgeBase5}
 **※上記のナレッジベース⑤は、広告対象が「化粧品」「健康食品」「美容関連」など、薬機法（旧薬事法）や景品表示法の対象となる商材の場合のみ適用してください。それ以外の業界の場合は、このナレッジベース⑤は完全に無視してください。**
 
@@ -394,23 +395,13 @@ ${step3FactBase ? `\n\n【ステップ3の結果（事実情報データベー�
 ${step3FactBase ? '上記のステップ3の結果（事実情報データベース）と生成された \`ad_text\` を使用して、' : '生成された \`ad_text\` を使用して、'}チェックリスト評価＆最終レポートを生成してください。
 このステップでは、追加されたナレッジベース（①、②、③）を厳密に使用してください。
 
-**【画像ダイレクトチェック】** 今回は「広告テキスト」だけでなく「広告クリエイティブ画像」も同時に提供しています。テキストOCRの結果だけでなく、**画像そのものを視覚的に分析**し、デザイン上の問題点（視認性、誤認させる配置など）や、テキストには含まれないが画像に含まれる文言のリーガルチェックも行ってください。
+**【画像ダイレクトチェック】** 画像（メッセージブロックのスクリーンショットやクリエイティブ画像）が提供されている場合、テキストOCRの結果だけでなく、**画像そのものを視覚的に分析**し、デザイン上の問題点（視認性、誤認させる配置など）や、テキストには含まれないが画像に含まれる文言のリーガルチェックも行ってください。
 
 元のシステムプロンプトで指定された通り、ステップ4の完全な最終レポートを出力してください。`;
 
   // Add images to Stage 2 call for direct visual checking
-  if (adTextImagesBase64 && adTextImagesBase64.length > 0) {
-    adTextImagesBase64.forEach(base64Str => {
-      const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
-      if (mimeTypeMatch) {
-        const mimeType = mimeTypeMatch[1];
-        const base64Data = base64Str.substring(mimeTypeMatch[0].length);
-        contents.push({ inlineData: { mimeType, data: base64Data } });
-      }
-    });
-  }
-  if (adCreativeImagesBase64 && adCreativeImagesBase64.length > 0) {
-    adCreativeImagesBase64.forEach(base64Str => {
+  if (adImagesBase64 && adImagesBase64.length > 0) {
+    adImagesBase64.forEach(base64Str => {
       const mimeTypeMatch = base64Str.match(/^data:(image\/(?:png|jpeg|webp));base64,/);
       if (mimeTypeMatch) {
         const mimeType = mimeTypeMatch[1];

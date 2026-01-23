@@ -2,10 +2,10 @@
 export interface AdCheckInput {
   adTextDirect: string;
   adTextCsvFileContent: string | null; // Content of the CSV file as a string
-  adTextImagesBase64: string[] | null; // Base64 encoded ad text screenshot strings
-  adCreativeImagesBase64: string[] | null; // Array of Base64 encoded ad creative image strings
+  adImagesBase64: string[] | null; // Base64 encoded ad images (message blocks or creative images)
   referenceUrls: string;
   clientSharedInfo: string;
+  isChatCommerceMode: boolean; // ポップアップ・リッチメニュー・背景画像モード
 }
 
 export enum AdCheckStep {
@@ -56,5 +56,4 @@ export type StepKey =
   | 'step3FactBase'
   | 'step4FinalReport';
 
-export const MAX_AD_TEXT_IMAGES = 8;
-export const MAX_AD_CREATIVE_IMAGES = 20;
+export const MAX_AD_IMAGES = 20; // メッセージブロックのスクショまたはクリエイティブ画像

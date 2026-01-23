@@ -1,6 +1,6 @@
 
 import React, { useState, useCallback } from 'react';
-import { AdCheckInput, MAX_AD_TEXT_IMAGES, MAX_AD_CREATIVE_IMAGES } from '../types';
+import { AdCheckInput, MAX_AD_IMAGES } from '../types';
 
 interface InputFormProps {
   onSubmit: (data: AdCheckInput) => void;
@@ -15,17 +15,14 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
   const [adTextCsvFile, setAdTextCsvFile] = useState<File | null>(null);
   const [adTextCsvFileContent, setAdTextCsvFileContent] = useState<string | null>(null);
   
-  const [adTextImages, setAdTextImages] = useState<File[]>([]);
-  const [adTextImagesBase64, setAdTextImagesBase64] = useState<string[]>([]);
-  const [adTextImagePreviews, setAdTextImagePreviews] = useState<string[]>([]);
-
-  const [adCreativeImageFiles, setAdCreativeImageFiles] = useState<File[]>([]);
-  const [adCreativeImagesBase64, setAdCreativeImagesBase64] = useState<string[]>([]);
-  const [adCreativeImagePreviews, setAdCreativeImagePreviews] = useState<string[]>([]);
+  const [adImages, setAdImages] = useState<File[]>([]);
+  const [adImagesBase64, setAdImagesBase64] = useState<string[]>([]);
+  const [adImagePreviews, setAdImagePreviews] = useState<string[]>([]);
   
   const [referenceUrls, setReferenceUrls] = useState<string[]>([]);
   const [newReferenceUrl, setNewReferenceUrl] = useState<string>('');
   const [clientSharedInfo, setClientSharedInfo] = useState<string>('');
+  const [isChatCommerceMode, setIsChatCommerceMode] = useState<boolean>(false);
   
   const MAX_REFERENCE_URLS = 20; // URL contextツールの制限に合わせて20個まで
   
@@ -60,20 +57,20 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
     }
   };
 
-  const handleAdTextImagesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAdImagesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (files) {
-      const selectedFiles = Array.from(files).slice(0, MAX_AD_TEXT_IMAGES - adTextImages.length);
-      const newFiles = [...adTextImages, ...selectedFiles].slice(0, MAX_AD_TEXT_IMAGES);
-      setAdTextImages(newFiles);
+      const selectedFiles = Array.from(files).slice(0, MAX_AD_IMAGES - adImages.length);
+      const newFiles = [...adImages, ...selectedFiles].slice(0, MAX_AD_IMAGES);
+      setAdImages(newFiles);
       
       const newBase64Strings: string[] = [];
       const newPreviews: string[] = [];
       let filesProcessed = 0;
 
       if (newFiles.length === 0) {
-        setAdTextImagesBase64([]);
-        setAdTextImagePreviews([]);
+        setAdImagesBase64([]);
+        setAdImagePreviews([]);
         return;
       }
       
@@ -85,8 +82,8 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
             newPreviews.push(reader.result as string);
             filesProcessed++;
             if (filesProcessed === newFiles.length) {
-              setAdTextImagesBase64(newBase64Strings);
-              setAdTextImagePreviews(newPreviews);
+              setAdImagesBase64(newBase64Strings);
+              setAdImagePreviews(newPreviews);
             }
           };
           reader.readAsDataURL(file);
@@ -94,67 +91,18 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
             alert("画像ファイルのみアップロードしてください (PNG, JPG など).");
             filesProcessed++;
              if (filesProcessed === newFiles.length && newBase64Strings.length === 0 && newPreviews.length === 0) {
-                setAdTextImagesBase64([]);
-                setAdTextImagePreviews([]);
+                setAdImagesBase64([]);
+                setAdImagePreviews([]);
             }
         }
       });
     }
   };
   
-  const removeAdTextImage = (index: number) => {
-    setAdTextImages(prev => prev.filter((_, i) => i !== index));
-    setAdTextImagesBase64(prev => prev.filter((_, i) => i !== index));
-    setAdTextImagePreviews(prev => prev.filter((_, i) => i !== index));
-  };
-
-
-  const handleCreativeImageFilesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files) {
-        const selectedFiles = Array.from(files).slice(0, MAX_AD_CREATIVE_IMAGES - adCreativeImageFiles.length);
-        const newFiles = [...adCreativeImageFiles, ...selectedFiles].slice(0, MAX_AD_CREATIVE_IMAGES);
-        setAdCreativeImageFiles(newFiles);
-
-        const newBase64Strings: string[] = [];
-        const newPreviews: string[] = [];
-        let filesProcessed = 0;
-
-        if (newFiles.length === 0) {
-            setAdCreativeImagesBase64([]);
-            setAdCreativeImagePreviews([]);
-            return;
-        }
-
-        newFiles.forEach(file => {
-            if (file.type.startsWith('image/')) {
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                    newBase64Strings.push(reader.result as string);
-                    newPreviews.push(reader.result as string);
-                    filesProcessed++;
-                    if (filesProcessed === newFiles.length) {
-                        setAdCreativeImagesBase64(newBase64Strings);
-                        setAdCreativeImagePreviews(newPreviews);
-                    }
-                };
-                reader.readAsDataURL(file);
-            } else {
-                alert("有効な画像ファイルをアップロードしてください (PNG, JPG など).");
-                filesProcessed++;
-                if (filesProcessed === newFiles.length && newBase64Strings.length === 0 && newPreviews.length === 0) {
-                    setAdCreativeImagesBase64([]);
-                    setAdCreativeImagePreviews([]);
-                }
-            }
-        });
-    }
-  };
-
-  const removeCreativeImage = (index: number) => {
-    setAdCreativeImageFiles(prev => prev.filter((_, i) => i !== index));
-    setAdCreativeImagesBase64(prev => prev.filter((_, i) => i !== index));
-    setAdCreativeImagePreviews(prev => prev.filter((_, i) => i !== index));
+  const removeAdImage = (index: number) => {
+    setAdImages(prev => prev.filter((_, i) => i !== index));
+    setAdImagesBase64(prev => prev.filter((_, i) => i !== index));
+    setAdImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
   const addReferenceUrl = () => {
@@ -190,13 +138,12 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
     event.preventDefault();
     const isDirectTextProvided = adTextSource === 'direct' && adTextDirect.trim() !== '';
     const isCsvFileProvided = adTextSource === 'csv' && adTextCsvFileContent;
-    const isAdTextImagesProvided = adTextImagesBase64.length > 0;
-    const isCreativeImagesProvided = adCreativeImagesBase64.length > 0;
+    const isAdImagesProvided = adImagesBase64.length > 0;
     const isUrlProvided = referenceUrls.length > 0;
     const isClientInfoProvided = clientSharedInfo.trim() !== '';
 
     // 入力チェック: 少なくとも何らかの情報が入力されていること
-    if (!isDirectTextProvided && !isCsvFileProvided && !isAdTextImagesProvided && !isCreativeImagesProvided && !isUrlProvided && !isClientInfoProvided) {
+    if (!isDirectTextProvided && !isCsvFileProvided && !isAdImagesProvided && !isUrlProvided && !isClientInfoProvided) {
         alert("チェックを行うための情報を少なくとも1つ入力してください（広告テキスト、画像、URL、またはクライアント共有情報）。");
         return;
     }
@@ -204,12 +151,12 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
     onSubmit({
       adTextDirect: isDirectTextProvided ? adTextDirect : '',
       adTextCsvFileContent: isCsvFileProvided ? adTextCsvFileContent : null,
-      adTextImagesBase64: isAdTextImagesProvided ? adTextImagesBase64 : null,
-      adCreativeImagesBase64: adCreativeImagesBase64.length > 0 ? adCreativeImagesBase64 : null,
+      adImagesBase64: adImagesBase64.length > 0 ? adImagesBase64 : null,
       referenceUrls: referenceUrls.join(','),
       clientSharedInfo,
+      isChatCommerceMode,
     });
-  }, [onSubmit, adTextSource, adTextDirect, adTextCsvFileContent, adTextImagesBase64, adCreativeImagesBase64, referenceUrls, clientSharedInfo, newReferenceUrl]);
+  }, [onSubmit, adTextSource, adTextDirect, adTextCsvFileContent, adImagesBase64, referenceUrls, clientSharedInfo, isChatCommerceMode, newReferenceUrl]);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -263,6 +210,9 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
             <label htmlFor="adTextCsvFile" className="block text-sm font-medium text-slate-300 mb-1">
               広告テキスト (CSVファイル)
             </label>
+            <p className="text-xs text-slate-400 mb-2">
+              CSVファイルの場合はタブローからデータを取得する必要があるので、不便です。
+            </p>
             <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-600 border-dashed rounded-md">
               <div className="space-y-1 text-center">
                 <svg className="mx-auto h-12 w-12 text-slate-500" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
@@ -284,68 +234,37 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
       </div>
       
       <div>
-        <label htmlFor="adTextImages" className="block text-sm font-medium text-slate-300 mb-1">
-          広告テキスト画像 (スクリーンショット等、最大{MAX_AD_TEXT_IMAGES}枚)
+        <label htmlFor="adImages" className="block text-sm font-medium text-slate-300 mb-1">
+          広告画像 (最大{MAX_AD_IMAGES}枚)
         </label>
+        <p className="text-xs text-slate-400 mb-2">
+          メッセージブロックのスクリーンショット、またはクリエイティブ画像を入力してください
+        </p>
         <input
-          id="adTextImages"
+          id="adImages"
           type="file"
           multiple
           accept="image/png, image/jpeg, image/webp"
-          onChange={handleAdTextImagesChange}
+          onChange={handleAdImagesChange}
           className="w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100"
-          disabled={adTextImages.length >= MAX_AD_TEXT_IMAGES}
+          disabled={adImages.length >= MAX_AD_IMAGES}
         />
-        {adTextImagePreviews.length > 0 && (
+        {adImagePreviews.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2 border border-slate-600 p-2 rounded-md">
-            {adTextImagePreviews.map((preview, index) => (
+            {adImagePreviews.map((preview, index) => (
               <div key={index} className="relative">
-                <img src={preview} alt={`広告テキスト画像プレビュー ${index + 1}`} className="h-24 w-auto object-contain border border-slate-500 rounded"/>
+                <img src={preview} alt={`広告画像プレビュー ${index + 1}`} className="h-24 w-auto object-contain border border-slate-500 rounded"/>
                 <button
                   type="button"
-                  onClick={() => removeAdTextImage(index)}
+                  onClick={() => removeAdImage(index)}
                   className="absolute top-0 right-0 bg-red-600 text-white rounded-full p-0.5 text-xs leading-none hover:bg-red-700"
-                  aria-label={`広告テキスト画像 ${index + 1} を削除`}
+                  aria-label={`広告画像 ${index + 1} を削除`}
                 >
                   X
                 </button>
               </div>
             ))}
           </div>
-        )}
-      </div>
-
-      <hr className="border-slate-700 my-4" />
-
-      <div>
-        <label htmlFor="adCreativeImageFiles" className="block text-sm font-medium text-slate-300 mb-1">
-          広告クリエイティブ画像 (PNG, JPGなど、最大{MAX_AD_CREATIVE_IMAGES}枚)
-        </label>
-        <input
-          id="adCreativeImageFiles"
-          type="file"
-          multiple
-          accept="image/png, image/jpeg, image/webp"
-          onChange={handleCreativeImageFilesChange}
-          className="w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100"
-          disabled={adCreativeImageFiles.length >= MAX_AD_CREATIVE_IMAGES}
-        />
-        {adCreativeImagePreviews.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2 border border-slate-600 p-2 rounded-md">
-                {adCreativeImagePreviews.map((preview, index) => (
-                    <div key={`creative-${index}`} className="relative">
-                        <img src={preview} alt={`広告クリエイティブプレビュー ${index + 1}`} className="h-24 w-auto object-contain border border-slate-500 rounded"/>
-                        <button
-                          type="button"
-                          onClick={() => removeCreativeImage(index)}
-                          className="absolute top-0 right-0 bg-red-600 text-white rounded-full p-0.5 text-xs leading-none hover:bg-red-700"
-                          aria-label={`広告クリエイティブ画像 ${index + 1} を削除`}
-                        >
-                            X
-                        </button>
-                    </div>
-                ))}
-            </div>
         )}
       </div>
 
@@ -425,6 +344,25 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
           className="w-full p-3 bg-slate-700 border border-slate-600 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 text-slate-100 placeholder-slate-400"
           placeholder="クライアントからの補足情報や、Webに掲載されていない情報をここに入力してください。"
         />
+      </div>
+
+      <div className="bg-slate-700 border border-slate-600 rounded-lg p-4">
+        <label className="flex items-center space-x-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isChatCommerceMode}
+            onChange={(e) => setIsChatCommerceMode(e.target.checked)}
+            className="form-checkbox h-5 w-5 text-purple-600 bg-slate-700 border-slate-500 rounded focus:ring-purple-500 focus:ring-offset-slate-800"
+          />
+          <div className="flex-1">
+            <span className="text-slate-200 font-medium">
+              ポップアップ・リッチメニュー・背景画像モード
+            </span>
+            <p className="text-xs text-slate-400 mt-1">
+              チャットコマース特有の表現（「LINEで無料診断」「カンタン30秒」「あなたに合った〇〇」等）を除外してチェックします。また、貸金業法ガイドラインも適用されません。
+            </p>
+          </div>
+        </label>
       </div>
 
       <button
