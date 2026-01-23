@@ -403,33 +403,14 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       }
       
       // 2. 画像セクション（HTML形式のみ）- リサイズしてから追加
-      if (userInput) {
-        const hasAdTextImages = userInput.adTextImagesBase64 && userInput.adTextImagesBase64.length > 0;
-        const hasCreativeImages = userInput.adCreativeImagesBase64 && userInput.adCreativeImagesBase64.length > 0;
-        
-        if (hasAdTextImages || hasCreativeImages) {
-          fullReportHtml += '<h2>入力画像</h2>';
-          
-          if (hasAdTextImages) {
-            fullReportHtml += '<h3>広告テキスト画像</h3><div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
-            for (let index = 0; index < userInput.adTextImagesBase64.length; index++) {
-              const base64 = userInput.adTextImagesBase64[index];
-              fullReportHtml += `<img src="${base64}" alt="広告テキスト画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-            }
-            fullReportHtml += '</div>';
-          }
-          
-          if (hasCreativeImages) {
-            fullReportHtml += '<h3>広告クリエイティブ画像</h3><div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
-            for (let index = 0; index < userInput.adCreativeImagesBase64.length; index++) {
-              const base64 = userInput.adCreativeImagesBase64[index];
-              fullReportHtml += `<img src="${base64}" alt="広告クリエイティブ画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
-            }
-            fullReportHtml += '</div>';
-          }
-          
-          fullReportHtml += '<hr/>';
+      if (userInput && userInput.adImagesBase64 && userInput.adImagesBase64.length > 0) {
+        fullReportHtml += '<h2>入力画像</h2>';
+        fullReportHtml += '<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">';
+        for (let index = 0; index < userInput.adImagesBase64.length; index++) {
+          const base64 = userInput.adImagesBase64[index];
+          fullReportHtml += `<img src="${base64}" alt="広告画像 ${index + 1}" style="max-width: 300px; max-height: 300px; border: 1px solid #ccc; margin: 5px;" />`;
         }
+        fullReportHtml += '</div><hr/>';
       }
       
       // 3. 事実確認サマリー（ステップ3）セクション
@@ -444,51 +425,12 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
         fullReportHtml += '<h2>事実確認サマリー（ステップ3）</h2>' + step3Html + '<hr/>';
       }
       
-      // 4. 最終レポート（ステップ4）
-      fullReportText += reportText;
+      // 3. 最終レポート（ステップ4）
+      fullReport += reportText;
       
-      // MarkdownをHTMLに変換（テーブルを含む）
-      const reportHtml = convertMarkdownToHtml(reportText);
-      fullReportHtml += reportHtml;
-      
-      // HTML形式でクリップボードにコピー（画像を含む）
-      // Notionに貼り付ける際に表が正しく認識されるように、bodyタグの中身のみを使用
-      const htmlContent = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="UTF-8">
-          <style>
-            body { font-family: Arial, sans-serif; padding: 20px; }
-            img { max-width: 100%; height: auto; }
-            table { border-collapse: collapse; width: 100%; margin: 10px 0; border: 1px solid #ddd; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #f2f2f2; font-weight: bold; }
-            p { margin: 8px 0; }
-            h2 { font-size: 1.5em; font-weight: bold; margin: 16px 0 8px 0; }
-            h3 { font-size: 1.2em; font-weight: bold; margin: 12px 0 6px 0; }
-          </style>
-        </head>
-        <body>
-          ${fullReportHtml}
-        </body>
-        </html>
-      `;
-      
-      // Clipboard APIを使用してHTMLとプレーンテキストの両方をコピー
-      if (navigator.clipboard && navigator.clipboard.write) {
-        const clipboardItem = new ClipboardItem({
-          'text/html': new Blob([htmlContent], { type: 'text/html' }),
-          'text/plain': new Blob([fullReportText], { type: 'text/plain' })
-        });
-        await navigator.clipboard.write([clipboardItem]);
-      } else {
-        // フォールバック: テキストのみコピー
-        await navigator.clipboard.writeText(fullReportText);
-      }
-      
-      setCopyStatus('コピーしました！（画像を含む）');
-      setTimeout(() => setCopyStatus(''), 2000);
+      await navigator.clipboard.writeText(fullReport);
+      setCopyStatus('コピーしました！以下のGoogle DriveフォルダにGoogleドキュメントを作成して貼り付けてください: https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O');
+      setTimeout(() => setCopyStatus(''), 8000);
     } catch (err) {
       // エラー時はテキストのみで再試行
       try {
@@ -522,8 +464,7 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
         await generateWordDocument({
             adText: adText,
             reportMarkdown: reportMarkdown,
-            adTextImagesBase64: userInput.adTextImagesBase64,
-            adCreativeImagesBase64: userInput.adCreativeImagesBase64
+            adImagesBase64: userInput.adImagesBase64
         });
     } catch (error) {
         console.error("Word生成エラー:", error);
@@ -649,8 +590,8 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
       }
 
       { showStep4 && 
-        <div className="mb-6 p-4 border border-gray-300 rounded-lg bg-white shadow-sm">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4 text-center">ステップ4: 最終広告チェックレポート</h2>
+        <div className="mb-6 p-4 border border-slate-700 rounded-lg bg-slate-800/50">
+          <h2 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-600 mb-4 text-center">ステップ4: 最終広告チェックレポート</h2>
           
           {/* 参照URLセクション（レポート内から分離） */}
           {userInput && userInput.referenceUrls && userInput.referenceUrls.trim() && (() => {
@@ -747,44 +688,17 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
             
             return <RenderMarkdownReport report={newReportLines.join('\n')} />;
           })()}
-          <div className="mt-6 space-y-4">
-            {/* Notion保存案内 */}
-            <div className="bg-blue-50 border-l-4 border-blue-600 rounded-md p-4 mb-4 shadow-sm">
-              <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center">
-                <span className="mr-2">📝</span>
-                Notionデータベースへの保存方法
-              </h4>
-              <ol className="text-xs text-gray-700 space-y-2 list-decimal list-inside ml-2">
-                <li>
-                  以下のNotionURLを開いてください：
-                  <br />
-                  <a 
-                    href="https://www.notion.so/zeals-ai/2d6d8ab456c080509b25d9bbe6509c7d?v=2d6d8ab456c08028a797000c808b1ca1&source=copy_link" 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-blue-600 hover:text-blue-700 underline break-all font-semibold"
-                  >
-                    https://www.notion.so/zeals-ai/2d6d8ab456c080509b25d9bbe6509c7d
-                  </a>
-                </li>
-                <li>そのデータベースで新しいNotionページを作成してください</li>
-                <li>「レポートをコピー」ボタンでコピーした内容を、作成したNotionページにペーストしてください</li>
-                <li>Notionページのタイトルは、判別がつけば何でも構いません</li>
-                <li>ペーストしたら、そのNotionページのURLをセールスフォースの「チェック記録URL」欄に記載してください</li>
-              </ol>
-            </div>
-            
-            <div className="text-center flex flex-col sm:flex-row justify-center gap-4">
-              <button
-                  onClick={handleCopyToClipboard}
-                  className="bg-white hover:bg-gray-50 text-blue-600 font-bold py-2 px-6 rounded-lg transition duration-150 ease-in-out border-2 border-blue-600 shadow-sm hover:shadow-md"
-              >
-                  レポートをコピー
-              </button>
+          <div className="mt-6 text-center flex flex-col sm:flex-row justify-center gap-4">
+            <button
+                onClick={handleCopyToClipboard}
+                className="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-6 rounded transition duration-150 ease-in-out"
+            >
+                レポートをコピー（Googleドキュメント用）
+            </button>
             <button
                 onClick={handleDownloadDocx}
                 disabled={isDownloading}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition duration-150 ease-in-out flex items-center justify-center disabled:opacity-50 shadow-sm hover:shadow-md"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded transition duration-150 ease-in-out flex items-center justify-center disabled:opacity-50"
             >
                 {isDownloading ? (
                     <span className="flex items-center">
@@ -799,8 +713,14 @@ export const StepResultDisplay: React.FC<StepResultDisplayProps> = ({
                 )}
             </button>
           </div>
-          {copyStatus && <p className="text-center text-sm text-green-700 mt-2 font-semibold">{copyStatus}</p>}
-          </div>
+          {copyStatus && (
+            <div className="text-center mt-2">
+              <p className="text-sm text-green-400 mb-2">{copyStatus}</p>
+              <p className="text-xs text-slate-400">
+                💡 コピー後、<a href="https://drive.google.com/drive/u/0/folders/1kdQVtzgOGuGb1a9MbeH4IbcT6YH3gE7O" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 underline">このGoogle Driveフォルダ</a>に新しいGoogleドキュメントを作成し、内容を貼り付けて保存してください。
+              </p>
+            </div>
+          )}
         </div>
       }
       
