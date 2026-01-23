@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { AdCheckInput, MAX_AD_IMAGES } from '../types';
 
 interface InputFormProps {
@@ -105,6 +105,82 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
     setAdImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
+  // クリップボードからの画像貼り付け処理
+  const imageSectionRef = useRef<HTMLDivElement>(null);
+  const [isImageSectionFocused, setIsImageSectionFocused] = useState(false);
+
+  useEffect(() => {
+    const handlePaste = async (event: ClipboardEvent) => {
+      const clipboardData = event.clipboardData;
+      if (!clipboardData) return;
+
+      const items = Array.from(clipboardData.items);
+      const imageItems = items.filter(item => item.type.startsWith('image/'));
+
+      if (imageItems.length === 0) return;
+
+      // テキスト入力欄（textareaやinput）にフォーカスがある場合は、通常のペースト動作を許可（画像貼り付けは無視）
+      const activeElement = document.activeElement;
+      const isTextInputFocused = activeElement && (
+        (activeElement.tagName === 'INPUT' && (activeElement as HTMLInputElement).type !== 'file') || 
+        activeElement.tagName === 'TEXTAREA' ||
+        (activeElement instanceof HTMLElement && activeElement.isContentEditable && activeElement.closest('textarea, input[type="text"], input[type="url"]'))
+      );
+
+      // テキスト入力欄にフォーカスがある場合は、画像貼り付けを無視（通常のテキストペーストを許可）
+      if (isTextInputFocused) {
+        return;
+      }
+
+      // 画像セクションが表示されているか確認
+      if (!imageSectionRef.current) return;
+
+      // 画像が含まれている場合は、デフォルトのペースト動作を防止して画像を追加
+      event.preventDefault();
+
+      let addedCount = 0;
+      for (const item of imageItems) {
+        if (adImagesBase64.length >= MAX_AD_IMAGES) {
+          alert(`広告画像は最大${MAX_AD_IMAGES}枚までです。`);
+          break;
+        }
+
+        const file = item.getAsFile();
+        if (!file) continue;
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64String = reader.result as string;
+          setAdImagesBase64(prev => [...prev, base64String]);
+          setAdImagePreviews(prev => [...prev, base64String]);
+          // Fileオブジェクトも追加（削除機能のために）
+          setAdImages(prev => [...prev, file]);
+          addedCount++;
+          
+          // 画像が追加されたことを視覚的にフィードバック
+          if (addedCount === imageItems.length) {
+            // 画像セクションをハイライト
+            if (imageSectionRef.current) {
+              imageSectionRef.current.style.transition = 'all 0.3s';
+              imageSectionRef.current.style.transform = 'scale(1.02)';
+              setTimeout(() => {
+                if (imageSectionRef.current) {
+                  imageSectionRef.current.style.transform = 'scale(1)';
+                }
+              }, 300);
+            }
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
+    document.addEventListener('paste', handlePaste);
+    return () => {
+      document.removeEventListener('paste', handlePaste);
+    };
+  }, [adImagesBase64.length]);
+
 
   const addReferenceUrl = () => {
     const trimmedUrl = newReferenceUrl.trim();
@@ -162,7 +238,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-slate-300 mb-2">
+        <label className="block text-sm font-medium text-white mb-2">
           広告テキスト入力方法を選択
         </label>
         <div className="flex items-center space-x-4 mb-3">
@@ -175,7 +251,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
               onChange={handleAdTextSourceChange}
               className="form-radio h-4 w-4 text-purple-600 bg-slate-700 border-slate-600 focus:ring-purple-500"
             />
-            <span className="text-slate-300">直接入力</span>
+            <span className="text-white">直接入力</span>
           </label>
           <label className="flex items-center space-x-2 cursor-pointer">
             <input
@@ -186,13 +262,13 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
               onChange={handleAdTextSourceChange}
               className="form-radio h-4 w-4 text-purple-600 bg-slate-700 border-slate-600 focus:ring-purple-500"
             />
-            <span className="text-slate-300">CSVファイル</span>
+            <span className="text-white">CSVファイル</span>
           </label>
         </div>
 
         {adTextSource === 'direct' && (
           <div>
-            <label htmlFor="adTextDirect" className="block text-sm font-medium text-slate-300 mb-1">
+            <label htmlFor="adTextDirect" className="block text-sm font-medium text-white mb-1">
               広告テキスト (直接入力)
             </label>
             <textarea
@@ -200,7 +276,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
               value={adTextDirect}
               onChange={(e) => setAdTextDirect(e.target.value)}
               rows={5}
-              className="w-full p-3 bg-slate-700 border border-slate-600 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 text-slate-100 placeholder-slate-400"
+              className="w-full p-3 bg-white border-2 border-gray-400 rounded-md shadow-md focus:ring-2 focus:ring-purple-500 focus:border-purple-600 text-gray-900 placeholder-gray-500 font-medium"
               placeholder="広告テキスト、URL、クライアント共有情報をここに入力します。"
             />
           </div>
@@ -208,10 +284,10 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
 
         {adTextSource === 'csv' && (
           <div>
-            <label htmlFor="adTextCsvFile" className="block text-sm font-medium text-slate-300 mb-1">
+            <label htmlFor="adTextCsvFile" className="block text-sm font-medium text-white mb-1">
               広告テキスト (CSVファイル)
             </label>
-            <p className="text-xs text-slate-400 mb-2">
+            <p className="text-sm text-white mb-2 font-semibold bg-yellow-600 p-2 rounded">
               CSVファイルの場合はタブローからデータを取得する必要があるので、不便です。
             </p>
             <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-600 border-dashed rounded-md">
@@ -234,11 +310,25 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
         )}
       </div>
       
-      <div>
-        <label htmlFor="adImages" className="block text-sm font-medium text-slate-300 mb-1">
+      <div 
+        ref={imageSectionRef}
+        tabIndex={0}
+        onFocus={() => setIsImageSectionFocused(true)}
+        onBlur={() => setIsImageSectionFocused(false)}
+        onClick={() => imageSectionRef.current?.focus()}
+        className={`p-4 rounded-lg border-2 transition-all ${
+          isImageSectionFocused 
+            ? 'border-purple-500 bg-purple-50/10' 
+            : 'border-gray-400 bg-transparent'
+        }`}
+      >
+        <label htmlFor="adImages" className="block text-sm font-medium text-white mb-1">
           広告画像 (最大{MAX_AD_IMAGES}枚)
         </label>
-        <p className="text-xs text-slate-400 mb-2">
+        <p className="text-sm text-white mb-2 font-bold bg-blue-600 p-2 rounded">
+          💡 画像をコピーして、どこでもCtrl+V（Mac: Cmd+V）でペーストできます（テキスト入力欄以外）
+        </p>
+        <p className="text-xs text-slate-200 mb-2">
           メッセージブロックのスクリーンショット、またはクリエイティブ画像を入力してください
         </p>
         <input
@@ -247,21 +337,21 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
           multiple
           accept="image/png, image/jpeg, image/webp"
           onChange={handleAdImagesChange}
-          className="w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100"
+          className="w-full text-sm text-white file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700"
           disabled={adImages.length >= MAX_AD_IMAGES}
         />
         {adImagePreviews.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-2 border border-slate-600 p-2 rounded-md">
+          <div className="mt-3 flex flex-wrap gap-3 border-2 border-gray-400 p-4 rounded-lg bg-gray-50">
             {adImagePreviews.map((preview, index) => (
               <div key={index} className="relative">
-                <img src={preview} alt={`広告画像プレビュー ${index + 1}`} className="h-24 w-auto object-contain border border-slate-500 rounded"/>
+                <img src={preview} alt={`広告画像プレビュー ${index + 1}`} className="h-36 w-auto object-contain border-2 border-gray-500 rounded-lg shadow-lg"/>
                 <button
                   type="button"
                   onClick={() => removeAdImage(index)}
-                  className="absolute top-0 right-0 bg-red-600 text-white rounded-full p-0.5 text-xs leading-none hover:bg-red-700"
+                  className="absolute top-0 right-0 bg-red-600 text-white rounded-full p-1.5 text-sm leading-none hover:bg-red-700 font-bold shadow-lg"
                   aria-label={`広告画像 ${index + 1} を削除`}
                 >
-                  X
+                  ×
                 </button>
               </div>
             ))}
@@ -270,7 +360,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
       </div>
 
       <div>
-        <label htmlFor="referenceUrls" className="block text-sm font-medium text-slate-300 mb-1">
+        <label htmlFor="referenceUrls" className="block text-sm font-medium text-white mb-1">
           参照URL (最大{MAX_REFERENCE_URLS}個)
         </label>
         <div className="flex gap-2 mb-2">
@@ -285,7 +375,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
               }
             }}
             placeholder="https://example.com/product"
-            className="flex-1 p-3 bg-slate-700 border border-slate-600 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 text-slate-100 placeholder-slate-400"
+            className="flex-1 p-3 bg-white border-2 border-gray-400 rounded-md shadow-md focus:ring-2 focus:ring-purple-500 focus:border-purple-600 text-gray-900 placeholder-gray-500 font-medium"
             disabled={referenceUrls.length >= MAX_REFERENCE_URLS}
           />
           <button
@@ -300,8 +390,8 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
         {referenceUrls.length > 0 && (
           <div className="mt-2 space-y-2">
             {referenceUrls.map((url, index) => (
-              <div key={index} className="flex items-center gap-2 p-2 bg-slate-700 border border-slate-600 rounded-md">
-                <span className="flex-1 text-sm text-slate-200 break-all">{url}</span>
+              <div key={index} className="flex items-center gap-2 p-3 bg-white border-2 border-gray-400 rounded-md shadow-sm">
+                <span className="flex-1 text-sm text-gray-900 break-all font-medium">{url}</span>
                 <button
                   type="button"
                   onClick={() => removeReferenceUrl(index)}
@@ -314,7 +404,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
           </div>
         )}
         {referenceUrls.length >= MAX_REFERENCE_URLS && (
-          <p className="mt-2 text-sm text-yellow-400">
+          <p className="mt-2 text-sm text-yellow-700 font-semibold bg-yellow-50 p-2 rounded border border-yellow-300">
             最大{MAX_REFERENCE_URLS}個まで入力できます（URL contextツールの制限に合わせています）
           </p>
         )}
@@ -322,7 +412,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
 
       <div>
         <div className="flex justify-between items-center mb-1">
-          <label htmlFor="clientSharedInfo" className="block text-sm font-medium text-slate-300">
+          <label htmlFor="clientSharedInfo" className="block text-sm font-medium text-white">
             クライアント共有情報・Web非公開情報 (任意)
           </label>
         </div>
@@ -342,25 +432,25 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
           value={clientSharedInfo}
           onChange={(e) => setClientSharedInfo(e.target.value)}
           rows={4}
-          className="w-full p-3 bg-slate-700 border border-slate-600 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 text-slate-100 placeholder-slate-400"
+          className="w-full p-3 bg-white border-2 border-gray-400 rounded-md shadow-md focus:ring-2 focus:ring-purple-500 focus:border-purple-600 text-gray-900 placeholder-gray-500 font-medium"
           placeholder="クライアントからの補足情報や、Webに掲載されていない情報をここに入力してください。"
         />
       </div>
 
-      <div className="bg-slate-700 border border-slate-600 rounded-lg p-4">
+      <div className="bg-purple-50 border-2 border-purple-300 rounded-lg p-4">
         <label className="flex items-center space-x-3 cursor-pointer">
           <input
             type="checkbox"
             checked={isChatCommerceMode}
             onChange={(e) => setIsChatCommerceMode(e.target.checked)}
-            className="form-checkbox h-5 w-5 text-purple-600 bg-slate-700 border-slate-500 rounded focus:ring-purple-500 focus:ring-offset-slate-800"
+            className="form-checkbox h-5 w-5 text-purple-600 bg-white border-gray-400 rounded focus:ring-purple-500 focus:ring-offset-2"
           />
           <div className="flex-1">
-            <span className="text-slate-200 font-medium">
+            <span className="text-gray-900 font-bold text-base">
               ポップアップ・リッチメニュー・背景画像モード
             </span>
-            <p className="text-xs text-slate-400 mt-1">
-              チャットコマース特有の表現（「LINEで無料診断」「カンタン30秒」「あなたに合った〇〇」等）を除外してチェックします。また、貸金業法ガイドラインも適用されません。
+            <p className="text-sm text-gray-700 mt-1 font-medium">
+              チャットコマース特有の表現（「LINEで無料診断」「カンタン30秒」「あなたに合った〇〇」等）を除外してチェックします。
             </p>
           </div>
         </label>
@@ -369,7 +459,7 @@ export const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading }) => 
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-800 focus:ring-purple-500 disabled:opacity-50 transition-colors"
+        className="w-full flex justify-center py-4 px-4 border-2 border-transparent rounded-lg shadow-lg hover:shadow-xl text-lg font-bold text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 disabled:opacity-50 transition-all"
       >
         {isLoading ? '処理中...' : '広告チェックを開始'}
       </button>
